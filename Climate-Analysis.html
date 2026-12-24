@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="description" content="A browser-based climate and rainfall analysis dashboard for CSV and Excel datasets.">
+<title>Climate & Rainfall Data Analysis</title>
+<meta name="claude:search" content="Climate and rainfall data analysis dashboard. Upload Excel or CSV data, explore annual and monthly rainfall charts, heatmaps and boxplots, and export figures and tables. Dark and light themes with an optional rain animation. Similar to a Chart.js data-analysis tool for climate research.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,500;0,700;1,500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script>window.Chart||document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"><\/script>')</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>window.XLSX||document.write('<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>')</script>
+<style>
+:root{--bg:#0a1420;--bg2:#0f1f2f;--panel:#101f30;--field:#16283b;--edge:#223247;--accent:#1fa2ff;--accent2:#22d3ae;--bad:#ff5566;--text:#eaf2fb;--sub:#8ea3ba;--card:#0f2033;--grid:rgba(255,255,255,.05);
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f4f7fb;--bg2:#eef3f9;--panel:#fff;--field:#f1f5fa;--edge:#dbe4ee;--accent:#0079c1;--accent2:#0e8f7a;--bad:#d8394a;--text:#132436;--sub:#5b7086;--card:#fff;--grid:rgba(15,35,55,.05);}}
+*{box-sizing:border-box;} html,body{height:100%;}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;}
+/* Ocean-inspired background illustration: self-contained SVG keeps it fast and avoids third-party image tracking. */
+body{background:linear-gradient(180deg,rgba(4,22,38,.86),rgba(5,27,43,.94)),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900'%3E%3Cdefs%3E%3ClinearGradient id='sea' x2='0' y2='1'%3E%3Cstop stop-color='%230c4260'/%3E%3Cstop offset='1' stop-color='%23051b32'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1600' height='900' fill='url(%23sea)'/%3E%3Cpath d='M0 390 Q180 330 360 390 T720 390 T1080 390 T1440 390 T1800 390 V900 H0Z' fill='%230b5b78' opacity='.46'/%3E%3Cpath d='M0 500 Q200 440 400 500 T800 500 T1200 500 T1600 500 V900 H0Z' fill='%230b7890' opacity='.25'/%3E%3Cpath d='M0 610 Q220 550 440 610 T880 610 T1320 610 T1760 610' fill='none' stroke='%2377d8e8' stroke-width='5' opacity='.17'/%3E%3C/svg%3E") center/cover fixed; }
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse at 50% 0%,rgba(39,157,190,.12),transparent 55%);}
+body>*{position:relative;z-index:1}
+@media (max-width:700px){body{background-attachment:scroll}}
+@media (prefers-reduced-motion:reduce){body{background-attachment:scroll}}
+.band,.analyse,.site-foot{background-color:color-mix(in srgb,var(--bg) 92%,transparent)}
+
+.wrap{max-width:1200px;margin:0 auto;padding:30px 18px 60px;}
+header{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px;padding:24px 26px;border-radius:16px;border:1px solid var(--edge);
+  background:radial-gradient(640px 220px at 6% -10%,rgba(31,162,255,.22),transparent 70%),repeating-linear-gradient(0deg,var(--grid) 0 1px,transparent 1px 42px),repeating-linear-gradient(90deg,var(--grid) 0 1px,transparent 1px 42px),var(--panel);
+  box-shadow:0 14px 34px -20px rgba(0,0,0,.6);}
+header::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--accent2));}
+.htitle{display:flex;align-items:center;gap:10px;position:relative;z-index:1;}
+.htitle svg{flex:none;}
+.rain-layer{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;border-radius:inherit;}
+.raindrop{position:absolute;top:-20px;width:1px;height:16px;background:linear-gradient(var(--accent),transparent);opacity:.55;animation:rainfall linear infinite;}
+@keyframes rainfall{0%{transform:translateY(0);opacity:0;}12%{opacity:.6;}100%{transform:translateY(140px);opacity:0;}}
+.cloud{position:absolute;left:0;top:8%;opacity:.28;animation:drift linear infinite;color:var(--accent2);}
+.cloud svg{display:block;width:100%;height:auto;}
+@keyframes drift{from{transform:translateX(-20vw);}to{transform:translateX(120vw);}}
+h1{font-size:1.5rem;margin:0;font-weight:800;letter-spacing:-0.02em;}
+.sub{color:var(--sub);font-size:0.88rem;max-width:60ch;margin-top:5px;}
+.badge{font-family:'IBM Plex Mono',monospace;font-size:0.68rem;color:#04222c;background:var(--accent2);padding:4px 10px;border-radius:999px;font-weight:600;letter-spacing:.03em;position:relative;z-index:1;}
+.drop{border:1.5px dashed var(--edge);border-radius:10px;padding:26px 14px;text-align:center;color:var(--sub);font-size:0.85rem;cursor:pointer;transition:border-color .15s,background .15s;}
+.drop:hover,.drop.over{border-color:var(--accent);color:var(--accent);background:rgba(31,162,255,0.07);}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:10px;}
+label{font-size:0.76rem;color:var(--sub);margin-right:6px;}
+input[type=number],select{background:var(--field);border:1px solid var(--edge);color:var(--text);padding:6px 8px;border-radius:6px;font-family:inherit;font-size:0.82rem;}
+button{background:var(--accent);color:#04182a;border:none;padding:8px 14px;border-radius:8px;font-weight:700;font-size:0.8rem;cursor:pointer;transition:filter .15s,transform .15s;}
+button:hover{filter:brightness(1.1);transform:translateY(-1px);}
+.panel{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:18px;margin-top:16px;box-shadow:0 8px 24px -16px rgba(0,0,0,0.5);transition:transform .18s ease,box-shadow .18s ease;}
+.panel:hover{transform:translateY(-3px);box-shadow:0 18px 32px -18px rgba(0,0,0,0.55),0 0 0 1px var(--accent) inset;}
+.sec-title{font-size:1rem;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px;color:var(--accent2);}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:8px 0;}
+.stat{background:var(--card);border:1px solid var(--edge);border-left:3px solid var(--accent2);border-radius:8px;padding:10px 12px;transition:border-color .15s;}
+.stat:hover{border-color:var(--accent);}
+.stat .v{font-family:'IBM Plex Mono',monospace;font-size:1.15rem;font-weight:600;} .stat .l{color:var(--sub);font-size:0.68rem;margin-top:3px;}
+table{width:100%;border-collapse:collapse;font-size:0.78rem;} th,td{padding:6px 8px;border-bottom:1px solid var(--edge);text-align:right;} th:first-child,td:first-child{text-align:left;}
+tbody tr:hover td,table tr:hover td{background:var(--field);}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
+input.invalid{border-color:var(--bad)!important;box-shadow:0 0 0 1px var(--bad);}
+.sym-warn{color:var(--bad);font-size:0.68rem;margin-top:2px;}
+#symbologyTable input[type=number]{width:84px;} #symbologyTable input[type=color]{width:42px;height:28px;padding:2px;cursor:pointer;border-radius:6px;}
+#symbologyTable td,#symbologyTable th{transition:background .15s;}
+.legend span{transition:transform .12s;} .legend span:hover{transform:translateY(-1px);}
+th{color:var(--sub);font-weight:600;font-size:0.7rem;text-transform:uppercase;}
+.tblwrap{overflow-x:auto;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+header{animation:fadeUp .5s ease both;}
+#out .panel{animation:fadeUp .55s ease both;}
+#out .panel:nth-of-type(1){animation-delay:.02s;} #out .panel:nth-of-type(2){animation-delay:.06s;}
+#out .panel:nth-of-type(3){animation-delay:.10s;} #out .panel:nth-of-type(4){animation-delay:.14s;}
+#out .panel:nth-of-type(5){animation-delay:.18s;} #out .panel:nth-of-type(6){animation-delay:.22s;}
+#out .panel:nth-of-type(7){animation-delay:.26s;} #out .panel:nth-of-type(8){animation-delay:.30s;}
+.chartbox{height:280px;position:relative;margin-top:8px;}
+.note{color:var(--sub);font-size:0.76rem;margin-top:8px;line-height:1.5;}
+.empty{color:var(--sub);font-size:0.88rem;text-align:center;padding:40px 20px;}
+.flag{color:var(--bad);}
+canvas.map{width:100%;height:340px;border-radius:8px;background:var(--card);}
+.map-frame{border:3px double var(--edge);border-radius:4px;padding:14px;margin-top:12px;background:var(--card);}
+.map-title{text-align:center;font-weight:700;font-size:0.95rem;letter-spacing:.04em;text-transform:uppercase;margin-bottom:10px;color:var(--text);}
+.map-legend-box{border:1px solid var(--edge);border-radius:6px;padding:10px 14px;margin-top:10px;background:var(--panel);}
+.map-legend-box .legend-title{font-size:0.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--sub);margin-bottom:6px;}
+.map-legend-box .legend-row{display:flex;align-items:center;gap:8px;font-size:0.78rem;padding:2px 0;}
+.legend{display:flex;align-items:center;gap:8px;font-size:0.72rem;color:var(--sub);margin-top:6px;}
+.grad{width:140px;height:10px;border-radius:4px;background:linear-gradient(90deg,#2c6fb0,#3fb6c9,#f2e14a,#f2a541,#e0616b);}
+.hidden{display:none;}
+#gal.panel:hover{transform:none}
+.gg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px;margin-top:12px}
+.gc{background:var(--card);border:1px solid var(--edge);border-radius:10px;padding:12px;min-width:0;position:relative}
+.gc h4{margin:0 0 8px;font-size:.82rem;color:var(--accent2)}.gc h4 span{font-weight:400;color:var(--sub);font-size:.7rem}
+.gh{position:relative;height:250px;resize:both;overflow:hidden;min-height:120px}.gh canvas{max-width:100%}#gHeat{resize:both}
+.gtb{margin:0 0 8px;font-size:.72rem}.gtb summary{cursor:pointer;color:var(--sub)}.gtbr{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:6px}.gtbr label{display:inline-flex;gap:4px;align-items:center}.gtbr input[type=number]{width:60px}.gtbr button{padding:3px 10px}
+.gtip{position:absolute;background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:6px 9px;font-size:.7rem;pointer-events:none;display:none;z-index:3}
+</style>
+<style id="premium-theme">
+/* Mathematical / chart-paper design. Dark = blueprint, light = graph paper. No backdrop blur (keeps the page fast). */
+:root{
+  --bg:#07131f;--bg2:#0a1a2a;--panel:#0d1e30;--field:#122840;--edge:rgba(120,185,255,.22);
+  --accent:#4cc9f0;--accent2:#f9c74f;--bad:#ff6b81;--text:#e6f0fb;--sub:#8fa9c4;--card:#0b1a2b;--grid:rgba(120,185,255,.10);
+  --gmin:rgba(120,185,255,.06);--gmaj:rgba(120,185,255,.13);--glow:rgba(76,201,240,.30);--shadow:0 14px 34px -22px rgba(0,0,0,.8);color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#fbfcff;--bg2:#f3f7fd;--panel:#ffffff;--field:#f1f6fc;--edge:rgba(30,80,160,.22);
+  --accent:#1d4ed8;--accent2:#b45309;--bad:#c81e4a;--text:#0f2038;--sub:#4f6580;--card:#ffffff;--grid:rgba(30,80,160,.10);
+  --gmin:rgba(30,80,160,.07);--gmaj:rgba(30,80,160,.15);--glow:rgba(29,78,216,.18);--shadow:0 12px 28px -22px rgba(20,50,100,.5);color-scheme:light;
+}
+html{scroll-behavior:smooth}
+body{font-family:'Inter',system-ui,sans-serif;color:var(--text);line-height:1.55;min-height:100vh;background:linear-gradient(180deg,var(--bg2),var(--bg))}
+body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    linear-gradient(var(--gmaj) 1px,transparent 1px) 0 0/120px 120px,
+    linear-gradient(90deg,var(--gmaj) 1px,transparent 1px) 0 0/120px 120px,
+    linear-gradient(var(--gmin) 1px,transparent 1px) 0 0/24px 24px,
+    linear-gradient(90deg,var(--gmin) 1px,transparent 1px) 0 0/24px 24px;}
+body::after{content:'';position:fixed;right:0;bottom:0;width:min(760px,70vw);height:300px;z-index:0;pointer-events:none;opacity:.55;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 300' fill='none' stroke='%2378b9ff' stroke-width='1.6'%3E%3Cpath d='M30 270H740M30 270V20' stroke-opacity='.55'/%3E%3Cpath d='M30 270C130 268 170 40 300 40S470 268 570 270' stroke-opacity='.45'/%3E%3Cpath d='M30 150q60-90 120 0t120 0t120 0t120 0t120 0' stroke-opacity='.3' stroke-dasharray='5 5'/%3E%3Cpath d='M300 40V270' stroke-opacity='.25' stroke-dasharray='3 5'/%3E%3C/svg%3E") no-repeat right bottom/contain;}
+#rainCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.wrap{position:relative;z-index:1;max-width:1180px;padding:28px 20px 70px}
+header{position:relative;overflow:hidden;padding:26px 30px;border:1px solid var(--edge);border-radius:8px;background:var(--panel);box-shadow:var(--shadow);animation:fadeUp .5s ease both}
+header::after{display:block;height:3px;background:repeating-linear-gradient(90deg,var(--accent) 0 14px,transparent 14px 20px)}
+.rain-layer{display:block;opacity:.7}.raindrop{background:linear-gradient(var(--accent),transparent);opacity:.4}.cloud{color:var(--accent);opacity:.14}
+.htitle svg{width:44px;height:44px;flex:none}
+h1{font-family:'STIX Two Text','Times New Roman',serif;font-size:clamp(1.5rem,3vw,2.15rem);font-weight:700;letter-spacing:0;color:var(--text)}
+.sub{color:var(--sub);font-size:.9rem;max-width:62ch}
+.ribbon{margin-top:10px;font-family:'STIX Two Text',serif;font-style:italic;font-size:1rem;color:var(--accent);line-height:1.7}
+.ribbon i{color:var(--sub);font-style:normal;padding:0 8px}
+.badge{position:relative;z-index:1;font-family:'IBM Plex Mono',monospace;font-size:.64rem;letter-spacing:.08em;font-weight:600;color:var(--accent);background:transparent;border:1px solid var(--accent);border-radius:3px;padding:4px 10px}
+.hright{display:flex;flex-direction:column;align-items:flex-end;gap:10px;position:relative;z-index:2}.hctl{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--edge);box-shadow:none;padding:5px 11px;font-size:.7rem;font-weight:600;border-radius:4px}
+button.ghost:hover{border-color:var(--accent);color:var(--accent);filter:none;transform:none}
+.panel{position:relative;margin-top:16px;padding:20px;border:1px solid var(--edge);border-top:3px solid var(--accent);border-radius:6px;background:var(--panel);box-shadow:var(--shadow);transition:border-color .2s}
+.panel:hover,#gal.panel:hover{transform:none;border-color:var(--accent);box-shadow:var(--shadow)}
+.sec-title{display:flex;align-items:center;gap:10px;font-family:'STIX Two Text',Georgia,serif;font-size:1.25rem;font-weight:700;color:var(--text);margin:0 0 14px;padding:0 0 10px;border:0;
+  background:repeating-linear-gradient(90deg,var(--edge) 0 6px,transparent 6px 10px) bottom/100% 1px no-repeat}
+.sec-title::before{content:'Σ';font-style:italic;font-weight:500;font-size:1.35rem;color:var(--accent2);width:1.2em;text-align:center;flex:none}
+.sec-title .badge{margin-left:auto}
+.drop{border:1.5px dashed var(--accent);border-radius:6px;padding:34px 16px;font-size:.92rem;color:var(--sub);background:repeating-linear-gradient(0deg,transparent 0 23px,var(--gmin) 23px 24px),var(--card);transition:all .2s}
+.drop:hover,.drop.over{color:var(--text);background:color-mix(in srgb,var(--accent) 10%,var(--card))}
+label{color:var(--sub);font-size:.78rem}
+input[type=number],input[type=text],select{background:var(--field);color:var(--text);border:1px solid var(--edge);border-radius:4px;padding:6px 9px;font-family:'IBM Plex Mono',monospace;font-size:.78rem}
+input[type=range]{accent-color:var(--accent)}
+input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+button{background:var(--accent);color:var(--bg);border:0;border-radius:4px;padding:8px 15px;font-weight:700;font-size:.78rem;letter-spacing:.02em;transition:filter .15s}
+button:hover{filter:brightness(1.12);transform:none}
+.stats{gap:10px}
+.stat{background:var(--card);border:1px solid var(--edge);border-left:1px solid var(--edge);border-radius:4px;padding:12px 14px;position:relative;box-shadow:inset 3px 0 0 var(--accent2)}
+.stat .v{font-family:'IBM Plex Mono',monospace;font-size:1.15rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text)}
+.stat .l{font-family:'STIX Two Text',serif;font-style:italic;color:var(--sub);font-size:.82rem;margin-top:3px}
+.formula{margin-top:12px;padding:10px 14px;text-align:center;font-family:'STIX Two Text','Times New Roman',serif;font-style:italic;font-size:1.02rem;color:var(--accent);border:1px dashed var(--edge);border-radius:4px;background:color-mix(in srgb,var(--accent) 5%,transparent)}
+.tblwrap{border:1px solid var(--edge);border-radius:4px;background:var(--card)}
+table{font-size:.8rem;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--edge)}
+th{background:var(--field);color:var(--sub);font-family:'STIX Two Text',serif;font-style:italic;font-size:.82rem;font-weight:600;text-transform:none;letter-spacing:0;position:sticky;top:0;z-index:1}
+td{font-family:'IBM Plex Mono',monospace;font-size:.76rem}td:first-child{font-family:'Inter',sans-serif}
+tr:nth-child(even) td{background:color-mix(in srgb,var(--accent) 3%,transparent)}
+tbody tr:hover td,table tr:hover td{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+tr:last-child td{border-bottom:0}
+.chartbox,.gh{background:repeating-linear-gradient(0deg,transparent 0 23px,var(--gmin) 23px 24px),repeating-linear-gradient(90deg,transparent 0 23px,var(--gmin) 23px 24px),var(--card)}
+.chartbox{height:300px;margin-top:12px;padding:10px;border:1px solid var(--edge);border-radius:4px}
+.gg{gap:14px}
+.gc{background:var(--card);border:1px solid var(--edge);border-radius:4px;padding:12px}
+.gc h4{color:var(--text);font-family:'STIX Two Text',serif;font-size:.98rem;font-weight:700}
+.gc h4 span{color:var(--sub);font-family:'IBM Plex Mono',monospace}
+.gtb summary{color:var(--accent);font-weight:600}
+.gtip{background:var(--card);border:1px solid var(--edge);border-radius:4px;box-shadow:var(--shadow)}
+.note{color:var(--sub);font-size:.78rem}.flag{color:var(--bad)}
+::-webkit-scrollbar{height:10px;width:10px}::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--accent) 40%,var(--edge));border-radius:2px}::-webkit-scrollbar-track{background:transparent}
+@media(max-width:640px){.wrap{padding:16px 12px 40px}header{padding:18px}.hright{align-items:flex-start}.panel{padding:14px}.chartbox{height:250px}body::after{opacity:.3}}
+
+/* ---- site layout: plain, editorial, no glow or gradients ---- */
+.container{max-width:1180px;margin:0 auto;padding:0 24px}
+section{scroll-margin-top:70px}
+.site-nav{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--edge)}
+.nav-in{display:flex;align-items:center;gap:28px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-family:'STIX Two Text',Georgia,serif;font-weight:700;font-size:1.12rem;color:var(--text);text-decoration:none}
+.brand svg{width:28px;height:28px}
+.nav-links{display:flex;gap:24px;margin-left:auto}
+.nav-links a{color:var(--sub);text-decoration:none;font-size:.9rem;font-weight:500;padding:6px 0;border-bottom:2px solid transparent}
+.nav-links a:hover{color:var(--text);border-bottom-color:var(--accent)}
+.nav-tools{display:flex;gap:8px}
+.btn{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;padding:12px 22px;border-radius:4px;font-weight:600;font-size:.95rem;border:1px solid var(--accent)}
+:root:not([data-theme="light"]) .btn{color:#04121f}
+.btn:hover{filter:brightness(1.1)}
+.btn.line{background:transparent;color:var(--text);border-color:var(--edge)}
+.btn.line:hover{border-color:var(--accent);color:var(--accent);filter:none}
+.hero{position:relative;overflow:hidden;background:var(--bg);border-bottom:1px solid var(--edge);z-index:1}
+.hero .rain-layer{display:block;opacity:.55}
+.hero-grid{position:relative;z-index:1;display:grid;grid-template-columns:1.2fr .8fr;gap:64px;align-items:center;padding:92px 24px 96px}
+.eyebrow{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:600}
+.hero h1{font-family:'STIX Two Text',Georgia,serif;font-size:clamp(2.1rem,5vw,3.5rem);line-height:1.1;font-weight:700;margin:14px 0 18px;color:var(--text);letter-spacing:-.01em}
+.lead{font-size:1.1rem;color:var(--sub);max-width:54ch;margin:0}
+.cta{display:flex;gap:12px;margin-top:28px;flex-wrap:wrap}
+.facts{display:flex;gap:34px;margin-top:38px;flex-wrap:wrap;color:var(--sub);font-size:.84rem}
+.facts b{display:block;color:var(--text);font-size:1rem;margin-bottom:2px}
+.hero-card{background:var(--panel);border:1px solid var(--edge);border-left:4px solid var(--accent);padding:26px 28px}
+.hero-card h2{font-family:'STIX Two Text',Georgia,serif;font-size:1.25rem;margin:0 0 14px}
+.hero-card ol{margin:0;padding-left:20px;color:var(--sub);font-size:.92rem;line-height:1.6}
+.hero-card li{padding:6px 0;border-bottom:1px solid var(--edge)}.hero-card li:last-child{border-bottom:0}
+.hero-card li b{color:var(--text)}
+.band{position:relative;z-index:1;background:var(--bg);padding:84px 0;border-bottom:1px solid var(--edge)}
+.band.alt{background:var(--bg2)}
+.sec-head h2{font-family:'STIX Two Text',Georgia,serif;font-size:clamp(1.6rem,3.2vw,2.3rem);font-weight:700;margin:0 0 10px;color:var(--text)}
+.sec-head p{color:var(--sub);max-width:62ch;margin:0 0 38px;font-size:1rem}
+.analyse .sec-head p{margin-bottom:18px}
+.feat{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--edge);border-left:1px solid var(--edge)}
+.feat>div{padding:28px 26px;border-right:1px solid var(--edge);border-bottom:1px solid var(--edge)}
+.feat h3,.steps h3{font-size:1.02rem;margin:0 0 8px;color:var(--text)}
+.feat p,.steps p{margin:0;color:var(--sub);font-size:.92rem;line-height:1.6}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:40px}
+.steps .n{display:block;font-family:'STIX Two Text',Georgia,serif;font-size:3rem;line-height:1;color:var(--accent);margin-bottom:10px}
+.methods{max-width:860px}
+.mrow{display:grid;grid-template-columns:260px 1fr;gap:24px;padding:15px 0;border-top:1px solid var(--edge);align-items:baseline}
+.mrow:last-child{border-bottom:1px solid var(--edge)}
+.mname{color:var(--sub);font-size:.9rem}
+.mf{font-family:'STIX Two Text',Georgia,serif;font-style:italic;font-size:1.12rem;color:var(--text)}
+.analyse{position:relative;z-index:1;padding:76px 0 80px}
+.site-foot{position:relative;z-index:1;background:var(--bg2);border-top:1px solid var(--edge);padding:28px 0;color:var(--sub);font-size:.85rem}
+.foot-in{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap}.foot-in a{color:var(--accent)}
+@media(max-width:900px){.hero-grid{grid-template-columns:1fr;gap:36px;padding:56px 20px 60px}.feat{grid-template-columns:1fr}.steps{grid-template-columns:1fr;gap:28px}.nav-links{display:none}.nav-tools{margin-left:auto}.mrow{grid-template-columns:1fr;gap:4px}.band{padding:56px 0}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<canvas id="rainCanvas" aria-hidden="true"></canvas>
+
+<nav class="site-nav" aria-label="Main">
+  <div class="container nav-in">
+    <a class="brand" href="#home"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M6 42H44M6 42V6" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round"/><path d="M8 40C16 40 18 10 26 10S36 40 44 40" stroke="var(--accent2)" stroke-width="2.4" stroke-linecap="round"/></svg><span>Climate &amp; Rainfall Analysis</span></a>
+    <div class="nav-links">
+      <a href="#home">Home</a><a href="#features">What it does</a><a href="#how">How it works</a><a href="#methods">Methods</a><a href="#analyse">Analyse</a>
+    </div>
+    <div class="nav-tools"><button type="button" class="ghost" id="rainToggle">Rain: On</button><button type="button" class="ghost" id="themeToggle">Light mode</button></div>
+  </div>
+</nav>
+
+<main>
+<section class="hero" id="home">
+  <div class="rain-layer" id="rainLayer"></div>
+  <div class="container hero-grid">
+    <div>
+      <div class="eyebrow">For rainfall, climate and cyclone records</div>
+      <h1>Understand your rainfall data in minutes, not days.</h1>
+      <p class="lead">Drop in a CSV or Excel file. The tool works out which columns are dates, coordinates and rainfall, checks the data for problems, and builds the statistics and charts you would otherwise assemble by hand.</p>
+      <div class="cta"><a class="btn" href="#analyse">Analyse a file</a><a class="btn line" href="#how">See how it works</a></div>
+      <div class="facts"><div><b>CSV, XLSX, XLS</b>supported files</div><div><b>In your browser</b>nothing is uploaded to a server</div><div><b>PNG and CSV</b>export for every chart</div></div>
+    </div>
+    <aside class="hero-card" aria-label="What each report contains">
+      <h2>Every report includes</h2>
+      <ol>
+        <li><b>Dataset overview</b> and data-quality checks</li>
+        <li><b>Descriptive statistics</b>: n, mean, σ, CV, percentiles</li>
+        <li><b>Rainfall indices</b>: rainy and heavy days, 5-day maximum, wet and dry spells</li>
+        <li><b>Annual and monthly</b> rainfall charts</li>
+        <li><b>Heatmap</b> and Pearson correlation</li>
+        <li><b>Chart gallery</b> with per-chart colour, font, size and export</li>
+      </ol>
+    </aside>
+  </div>
+</section>
+
+<section class="band" id="features">
+  <div class="container">
+    <div class="sec-head"><h2>What it does</h2><p>Built for people who receive a spreadsheet of observations and need to know what is in it.</p></div>
+    <div class="feat">
+      <div><h3>Finds your columns</h3><p>Dates, latitude, longitude, rainfall, temperature, wind and cyclone identifiers are recognised from the column names and values. Nothing to configure first.</p></div>
+      <div><h3>Checks the data</h3><p>Missing cells, duplicate rows, impossible coordinates, unreadable dates and negative rainfall are counted and reported. Nothing is silently removed.</p></div>
+      <div><h3>Rainfall indices</h3><p>Rainy days, heavy-rain days, the wettest 1-day and 5-day totals, and the longest wet and dry spells, using thresholds you set.</p></div>
+      <div><h3>Annual and seasonal view</h3><p>Yearly totals, mean monthly rainfall and the SW monsoon, NE monsoon and Jan–May split.</p></div>
+      <div><h3>Fifteen chart types</h3><p>Bar, line, pie, histogram, scatter, box plot, heatmap, radar and more, each with its own category and measure, colours, fonts and size.</p></div>
+      <div><h3>Takes the results with you</h3><p>Save any chart as a PNG at the resolution you need, or its data as CSV, and export the statistics table.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="how">
+  <div class="container">
+    <div class="sec-head"><h2>How it works</h2><p>Three steps, no account, no installation.</p></div>
+    <ol class="steps">
+      <li><span class="n">1</span><h3>Add your file</h3><p>Drag a CSV or Excel file onto the upload area, or click to browse. The first sheet of a workbook is read.</p></li>
+      <li><span class="n">2</span><h3>Check the thresholds</h3><p>The rainy-day threshold starts at 2.5 mm and the heavy-rain threshold at 64.5 mm. Change them and press Recalculate.</p></li>
+      <li><span class="n">3</span><h3>Read and export</h3><p>Work through the numbered sections, adjust any chart in the gallery, then export what you need.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band" id="methods">
+  <div class="container">
+    <div class="sec-head"><h2>Methods</h2><p>The formulas behind the numbers in the report, so results can be checked and cited.</p></div>
+    <div class="methods">
+      <div class="mrow"><div class="mname">Mean</div><div class="mf">x̄ = Σxᵢ / n</div></div>
+      <div class="mrow"><div class="mname">Standard deviation (population)</div><div class="mf">σ = √( Σ(xᵢ − x̄)² / n )</div></div>
+      <div class="mrow"><div class="mname">Coefficient of variation</div><div class="mf">CV% = σ / x̄ × 100</div></div>
+      <div class="mrow"><div class="mname">Percentiles</div><div class="mf">linear interpolation between ranked values</div></div>
+      <div class="mrow"><div class="mname">Rainy and heavy-rain days</div><div class="mf">rainy: Pᵢ ≥ θᵣ &nbsp;·&nbsp; heavy: Pᵢ ≥ θₕ</div></div>
+      <div class="mrow"><div class="mname">Maximum 5-day rainfall</div><div class="mf">R₅ = maxⱼ Σᵢ₌ⱼ^(j+4) Pᵢ</div></div>
+      <div class="mrow"><div class="mname">Wet and dry spells</div><div class="mf">longest run of days with Pᵢ ≥ θᵣ, or with Pᵢ &lt; θᵣ</div></div>
+      <div class="mrow"><div class="mname">Pearson correlation</div><div class="mf">r = Σ(xᵢ − x̄)(yᵢ − ȳ) / √[ Σ(xᵢ − x̄)² · Σ(yᵢ − ȳ)² ]</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="analyse" id="analyse">
+<div class="wrap">
+<div class="sec-head"><h2>Analyse your data</h2><p>Add a file to start. Your data stays on this device.</p></div>
+
+<div class="panel">
+  <div class="drop" id="drop">Drop a CSV / XLSX / XLS file here, or click to browse</div>
+  <input type="file" id="file" accept=".csv,.xlsx,.xls" style="display:none">
+  <div class="row" id="thresholds" style="display:none">
+    <label>Rainy-day threshold (mm)</label><input type="number" id="rainyThr" value="2.5" step="0.1" style="width:70px">
+    <label>Heavy-rain threshold (mm)</label><input type="number" id="heavyThr" value="64.5" step="0.1" style="width:70px">
+    <button id="recalc">Recalculate</button>
+    <label>Font</label><select id="fontPick">
+      <option value="'Inter',system-ui,sans-serif">Inter</option>
+      <option value="'IBM Plex Mono',monospace">Plex Mono</option>
+      <option value="Georgia,serif">Georgia</option>
+      <option value="system-ui,sans-serif">System UI</option>
+    </select>
+  </div>
+  <div class="note" id="filenote">Files are processed locally in your browser. For best performance, use files up to 50 MB and 250,000 rows.</div>
+</div>
+
+<div id="out"></div>
+
+<template id="galTpl"><div class="panel" id="gal"><div class="sec-title">7b · Chart Gallery <span class="badge">built from your uploaded data</span></div>
+<div class="row"><label>Category</label><select id="gCat"></select><label>Measure</label><select id="gY"></select><label>Aggregate</label><select id="gAgg"><option>mean</option><option>sum</option><option>count</option><option>max</option><option>min</option></select><label>X (scatter/bubble)</label><select id="gX"></select><label>Size (bubble)</label><select id="gS"></select><label>Stack / columns by</label><select id="gStk"></select><label>Elevation column</label><select id="gE"></select></div>
+<div class="note" id="gNote"></div><div class="gg"><div class="gc"><h4>1 · Bar chart <span id="gBarT"></span></h4><div class="gh"><canvas id="gBar"></canvas></div></div><div class="gc"><h4>2 · Line chart <span id="gLineT"></span></h4><div class="gh"><canvas id="gLine"></canvas></div></div><div class="gc"><h4>3 · Pie chart <span id="gPieT"></span></h4><div class="gh"><canvas id="gPie"></canvas></div></div><div class="gc"><h4>4 · Doughnut chart <span id="gDonT"></span></h4><div class="gh"><canvas id="gDon"></canvas></div></div><div class="gc"><h4>5 · Histogram <span id="gHistT"></span></h4><div class="gh"><canvas id="gHist"></canvas></div></div><div class="gc"><h4>6 · Scatter plot <span id="gScT"></span></h4><div class="gh"><canvas id="gSc"></canvas></div></div><div class="gc"><h4>7 · Box plot <span id="gBoxT"></span></h4><div class="gh"><canvas id="gBox" style="width:100%;height:100%"></canvas><div class="gtip" id="gBoxTip"></div></div></div><div class="gc"><h4>8 · Stacked bar chart <span id="gStk2T"></span></h4><div class="gh"><canvas id="gStk2"></canvas></div></div><div class="gc"><h4>9 · Area chart (stacked) <span id="gAreaT"></span></h4><div class="gh"><canvas id="gArea"></canvas></div></div><div class="gc"><h4>10 · Heatmap <span id="gHeatT"></span></h4><div class="tblwrap" id="gHeat" style="max-height:250px"></div></div><div class="gc"><h4>11 · Radar chart <span id="gRadT"></span></h4><div class="gh"><canvas id="gRad"></canvas></div></div><div class="gc"><h4>12 · Bubble chart <span id="gBubT"></span></h4><div class="gh"><canvas id="gBub"></canvas></div></div><div class="gc" style="grid-column:1/-1"><h4>13 · Time-series chart / map <span id="gTsT"></span></h4><div class="gh" style="height:200px"><canvas id="gTs"></canvas></div><div id="gTsMapBox"><div class="row"><label>Date</label><input type="range" id="gTsR" min="0" max="0" value="0" style="flex:1;min-width:140px"><span id="gTsD" class="note"></span></div><div class="gh" style="height:260px"><canvas id="gTsMap" style="width:100%;height:100%"></canvas></div></div></div><div class="gc"><h4>14 · Elevation / profile chart <span id="gProfT"></span></h4><div class="gh"><canvas id="gProf"></canvas></div></div></div></div>
+</template>
+</div>
+</section>
+</main>
+
+<footer class="site-foot"><div class="container foot-in"><span>Climate &amp; Rainfall Data Analysis</span><span>Runs entirely in your browser. Files are not uploaded anywhere.</span><a href="#home">Back to top</a></div></footer>
+
+<script>
+(function(){
+  const layer=document.getElementById('rainLayer');
+  const cloudSvg='<svg width="70" height="30" viewBox="0 0 70 30" fill="currentColor"><ellipse cx="20" cy="20" rx="16" ry="10"/><ellipse cx="36" cy="14" rx="18" ry="12"/><ellipse cx="52" cy="20" rx="14" ry="9"/></svg>';
+  [{top:'6%',size:60,dur:38,delay:0},{top:'16%',size:40,dur:52,delay:8},{top:'2%',size:50,dur:46,delay:18}].forEach(c=>{
+    const el=document.createElement('div');
+    el.className='cloud'; el.style.top=c.top; el.style.width=c.size+'px';
+    el.style.animationDuration=c.dur+'s'; el.style.animationDelay=c.delay+'s';
+    el.innerHTML=cloudSvg;
+    layer.appendChild(el);
+  });
+  const n=28;
+  for(let i=0;i<n;i++){
+    const d=document.createElement('div');
+    d.className='raindrop';
+    d.style.left=(Math.random()*100)+'%';
+    d.style.animationDuration=(0.7+Math.random()*0.9)+'s';
+    d.style.animationDelay=(Math.random()*2)+'s';
+    d.style.height=(10+Math.random()*12)+'px';
+    layer.appendChild(d);
+  }
+})();
+function escapeHTML(value){return String(value==null?'':value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;');}
+let rows=[], headers=[], types={}, roles={};
+function arrMin(a){let m=Infinity;for(let i=0;i<a.length;i++) if(a[i]<m) m=a[i]; return m;}
+function arrMax(a){let m=-Infinity;for(let i=0;i<a.length;i++) if(a[i]>m) m=a[i]; return m;}
+function gisColor(t){
+  const stops=[[44,111,176],[63,182,201],[242,225,74],[242,165,65],[224,97,107]];
+  t=Math.max(0,Math.min(1,t));
+  const seg=Math.min(3,Math.floor(t*4)); const f=t*4-seg;
+  const a=stops[seg],b=stops[seg+1];
+  return `rgb(${Math.round(a[0]+(b[0]-a[0])*f)},${Math.round(a[1]+(b[1]-a[1])*f)},${Math.round(a[2]+(b[2]-a[2])*f)})`;
+}
+let chartColors={ann:'#38bdf8',mon:'#2dd4bf'};
+let downloadsCap=null;
+(async()=>{ try{ if(window.claude&&window.claude.use) downloadsCap=await window.claude.use('downloads'); }catch(e){} })();
+async function getDL(){
+  if(downloadsCap) return downloadsCap;
+  try{ if(window.claude&&window.claude.use) downloadsCap=await window.claude.use('downloads'); }catch(e){}
+  return downloadsCap;
+}
+async function saveFile(name,data){
+  const dl=await getDL();
+  if(dl){
+    try{ await dl.save({filename:name,data}); return; }
+    catch(e){
+      const c=e&&e.code;
+      if(c==='declined') return;
+      if(!['unavailable','not_granted','capability_disabled','capability_removed'].includes(c)){ alert('Export failed: '+((e&&(e.message||e.code))||e)); return; }
+    }
+  }
+  try{
+    const b=data instanceof Blob?data:new Blob([data],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(b),a=document.createElement('a');
+    a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);
+  }catch(e){ alert("Export isn't available in this view. Open the page in its own browser tab and try again."); }
+}
+async function exportCSV(filename, csvText){ return saveFile(filename, csvText); }
+
+const drop=document.getElementById('drop'), fileInput=document.getElementById('file');
+drop.onclick=()=>fileInput.click();
+['dragover','dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.toggle('over',ev==='dragover');}));
+drop.addEventListener('drop',e=>{if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0]);});
+fileInput.addEventListener('change',e=>{if(e.target.files[0])handleFile(e.target.files[0]);});
+document.getElementById('recalc').onclick=()=>{const a=Number(document.getElementById('rainyThr').value),b=Number(document.getElementById('heavyThr').value);if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b<0){alert('Enter valid non-negative rainfall thresholds.');return;}analyze();};
+document.getElementById('fontPick').onchange=e=>{document.body.style.fontFamily=e.target.value;};
+
+function handleFile(f){
+  const allowed=/\.(csv|xlsx|xls)$/i;
+  if(!allowed.test(f.name)){document.getElementById('out').textContent='Please choose a CSV, XLSX or XLS file.';return;}
+  const MAX_BYTES=50*1024*1024;
+  if(f.size>MAX_BYTES){document.getElementById('out').textContent='This file is larger than 50 MB. Please split it into smaller files to keep analysis responsive.';return;}
+  drop.textContent=f.name;
+  const isExcel=/\.xlsx?$/i.test(f.name);
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      let head,data;
+      if(isExcel){
+        const wb=XLSX.read(e.target.result,{type:'array'});
+        const ws=wb.Sheets[wb.SheetNames[0]];
+        const json=XLSX.utils.sheet_to_json(ws,{defval:'',raw:false});
+        head=json.length?Object.keys(json[0]):[];
+        data=json;
+      }else{
+        const parsed=parseCSV(e.target.result); head=parsed.head; data=parsed.data;
+      }
+      if(data.length>250000) throw new Error('This workbook contains more than 250,000 data rows. Split it into smaller files for reliable browser-based analysis.');
+      if(!head.length) throw new Error('No header row was found.');
+      headers=head.map((h,i)=>String(h==null||h===''?'Column_'+(i+1):h)); rows=data;
+      document.getElementById('thresholds').style.display='flex';
+      classify();
+      document.getElementById('out').innerHTML='<div class="panel"><div class="empty">Analysing '+rows.length.toLocaleString()+' rows…</div></div>';
+      setTimeout(analyze,40);
+    }catch(err){
+      document.getElementById('out').textContent='Could not read that file: '+(err&&err.message?err.message:'Unknown file error');
+    }
+  };
+  if(isExcel) reader.readAsArrayBuffer(f); else reader.readAsText(f);
+}
+
+function parseCSV(text){
+  const input=String(text||'').replace(/^\uFEFF/,''), rowsOut=[];
+  let row=[], field='', quoted=false;
+  for(let i=0;i<input.length;i++){
+    const ch=input[i], next=input[i+1];
+    if(quoted){
+      if(ch==='"'&&next==='"'){field+='"';i++;}
+      else if(ch==='"') quoted=false;
+      else field+=ch;
+    }else if(ch==='"'&&field===''){quoted=true;}
+    else if(ch===','){row.push(field.trim());field='';}
+    else if(ch==='\n'||ch==='\r'){
+      if(ch==='\r'&&next==='\n')i++;
+      row.push(field.trim());field='';
+      if(row.some(v=>v!==''))rowsOut.push(row);
+      row=[];
+    }else field+=ch;
+  }
+  row.push(field.trim());if(row.some(v=>v!==''))rowsOut.push(row);
+  if(!rowsOut.length)return{head:[],data:[]};
+  const head=rowsOut[0].map((v,i)=>v||'Column_'+(i+1));
+  const data=rowsOut.slice(1).map(cells=>{const obj={};head.forEach((h,i)=>obj[h]=cells[i]??'');return obj;});
+  return{head,data};
+}
+
+function classify(){
+  types={}; roles={};
+  const sample=rows.slice(0,Math.min(60,rows.length));
+  headers.forEach(h=>{
+    const vals=sample.map(r=>r[h]).filter(v=>v!=='' && v!=null);
+    const numOk=vals.filter(v=>!isNaN(parseFloat(v))).length;
+    const dateOk=vals.filter(v=>!isNaN(Date.parse(v))).length;
+    let t='text';
+    if(vals.length && dateOk/vals.length>0.7 && /date|time|year|month|day/i.test(h)) t='date';
+    else if(vals.length && numOk/vals.length>0.7) t='numeric';
+    types[h]=t;
+    const hl=h.toLowerCase();
+    if(/^lat|latitude/.test(hl)) roles[h]='lat';
+    else if(/^lon|long|longitude/.test(hl)) roles[h]='lon';
+    else if(t==='date') roles[h]='date';
+    else if(/rain|precip|^rf$/.test(hl)) roles[h]='rainfall';
+    else if(/temp/.test(hl)) roles[h]='temperature';
+    else if(/humid/.test(hl)) roles[h]='humidity';
+    else if(/wind/.test(hl)) roles[h]='windspeed';
+    else if(/pressure/.test(hl)) roles[h]='pressure';
+    else if(/cyclone.*id|storm.*id/.test(hl)) roles[h]='cyclone_id';
+    else if(/cyclone.*name|storm.*name/.test(hl)) roles[h]='cyclone_name';
+    else if(t==='numeric') roles[h]='numeric';
+  });
+}
+
+function mean(a){return a.length?a.reduce((s,x)=>s+x,0)/a.length:NaN;}
+function std(a){const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)));}
+function median(a){const s=[...a].sort((x,y)=>x-y);const n=s.length;return n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2;}
+function pct(a,p){const s=[...a].sort((x,y)=>x-y);const idx=(p/100)*(s.length-1);const lo=Math.floor(idx),hi=Math.ceil(idx);return s[lo]+(s[hi]-s[lo])*(idx-lo);}
+function mode(a){const c={};let best=a[0],bc=0;a.forEach(v=>{c[v]=(c[v]||0)+1;if(c[v]>bc){bc=c[v];best=v;}});return best;}
+function pearson(x,y){const mx=mean(x),my=mean(y);let num=0,dx=0,dy=0;for(let i=0;i<x.length;i++){num+=(x[i]-mx)*(y[i]-my);dx+=(x[i]-mx)**2;dy+=(y[i]-my)**2;}return num/Math.sqrt(dx*dy);}
+
+let charts=[];
+function destroyCharts(){charts.forEach(c=>c.destroy());charts=[];}
+
+function analyze(){
+  destroyCharts();
+  if(!rows.length) return;
+  const rainyThr=parseFloat(document.getElementById('rainyThr').value)||2.5;
+  const heavyThr=parseFloat(document.getElementById('heavyThr').value)||64.5;
+  const numericCols=headers.filter(h=>types[h]==='numeric');
+  const dateCol=headers.find(h=>roles[h]==='date');
+  const latCol=headers.find(h=>roles[h]==='lat');
+  const lonCol=headers.find(h=>roles[h]==='lon');
+  const rainCol=headers.find(h=>roles[h]==='rainfall');
+  const cycIdCol=headers.find(h=>roles[h]==='cyclone_id');
+
+  // ---- Overview & quality ----
+  let missing=0, dupSet=new Set(), dup=0;
+  rows.forEach(r=>{
+    headers.forEach(h=>{if(r[h]===''||r[h]==null)missing++;});
+    const key=JSON.stringify(r); if(dupSet.has(key))dup++; else dupSet.add(key);
+  });
+  let invalidLat=0,invalidLon=0,invalidDates=0,negRain=0;
+  if(latCol) rows.forEach(r=>{const v=parseFloat(r[latCol]);if(isNaN(v)||v<-90||v>90)invalidLat++;});
+  if(lonCol) rows.forEach(r=>{const v=parseFloat(r[lonCol]);if(isNaN(v)||v<-180||v>180)invalidLon++;});
+  if(dateCol) rows.forEach(r=>{if(r[dateCol]!=='' && isNaN(Date.parse(r[dateCol])))invalidDates++;});
+  if(rainCol) rows.forEach(r=>{const v=parseFloat(r[rainCol]);if(!isNaN(v)&&v<0)negRain++;});
+  let dateMin='—',dateMax='—';
+  if(dateCol){
+    const ds=rows.map(r=>Date.parse(r[dateCol])).filter(d=>!isNaN(d));
+    if(ds.length){dateMin=new Date(arrMin(ds)).toISOString().slice(0,10);dateMax=new Date(arrMax(ds)).toISOString().slice(0,10);}
+  }
+
+  let html=`<div class="panel"><div class="sec-title">1 · Dataset Overview</div>
+  <div class="stats">
+    <div class="stat"><div class="v">${rows.length}</div><div class="l">Total records</div></div>
+    <div class="stat"><div class="v">${headers.length}</div><div class="l">Columns</div></div>
+    <div class="stat"><div class="v">${missing}</div><div class="l">Missing cells</div></div>
+    <div class="stat"><div class="v">${dup}</div><div class="l">Duplicate rows</div></div>
+    <div class="stat"><div class="v">${dateMin} → ${dateMax}</div><div class="l">Date range</div></div>
+    <div class="stat"><div class="v">${latCol&&lonCol?'Yes':'No'}</div><div class="l">Lat/Lon available</div></div>
+  </div>
+  <div class="tblwrap"><table><tr><th>Column</th><th>Type</th><th>Detected as</th></tr>
+  ${headers.map(h=>`<tr><td>${escapeHTML(h)}</td><td>${escapeHTML(types[h])}</td><td>${escapeHTML(roles[h]||'—')}</td></tr>`).join('')}
+  </table></div></div>`;
+
+  html+=`<div class="panel"><div class="sec-title">2 · Data Quality</div><div class="stats">
+    <div class="stat"><div class="v ${invalidLat?'flag':''}">${invalidLat}</div><div class="l">Invalid latitude</div></div>
+    <div class="stat"><div class="v ${invalidLon?'flag':''}">${invalidLon}</div><div class="l">Invalid longitude</div></div>
+    <div class="stat"><div class="v ${invalidDates?'flag':''}">${invalidDates}</div><div class="l">Invalid dates</div></div>
+    <div class="stat"><div class="v ${negRain?'flag':''}">${negRain}</div><div class="l">Negative rainfall</div></div>
+  </div><div class="note">Flagged records are reported here but not silently removed — statistics below use all parseable numeric values per column.</div></div>`;
+
+  // ---- Descriptive stats ----
+  html+=`<div class="panel"><div class="sec-title">3 · Descriptive Statistics</div><div class="tblwrap"><table>
+  <tr><th>Parameter</th><th>N</th><th>Mean</th><th>Min</th><th>Max</th><th>Median</th><th>Std Dev</th><th>CV%</th><th>P25</th><th>P75</th></tr>`;
+  const colVals={};
+  const statRows=[];
+  numericCols.forEach(h=>{
+    const v=rows.map(r=>parseFloat(r[h])).filter(x=>!isNaN(x));
+    colVals[h]=v;
+    if(!v.length) return;
+    const m=mean(v);
+    statRows.push([h,v.length,m,arrMin(v),arrMax(v),median(v),std(v),std(v)/m*100,pct(v,25),pct(v,75)]);
+    html+=`<tr><td>${escapeHTML(h)}</td><td>${v.length}</td><td>${m.toFixed(2)}</td><td>${arrMin(v).toFixed(2)}</td><td>${arrMax(v).toFixed(2)}</td><td>${median(v).toFixed(2)}</td><td>${std(v).toFixed(2)}</td><td>${(std(v)/m*100).toFixed(1)}</td><td>${pct(v,25).toFixed(2)}</td><td>${pct(v,75).toFixed(2)}</td></tr>`;
+  });
+  html+=`</table></div>
+  <div class="formula">x̄ = Σxᵢ / n &nbsp;·&nbsp; σ = √( Σ(xᵢ − x̄)² / n ) &nbsp;·&nbsp; CV% = σ / x̄ × 100 &nbsp;·&nbsp; Pₚ by linear interpolation between ranks</div>
+  <div class="row" style="margin-top:12px"><button id="exportStats">Export statistics (CSV)</button></div></div>`;
+  setTimeout(()=>{
+    document.getElementById('exportStats').onclick=()=>{
+      const header='Parameter,N,Mean,Min,Max,Median,StdDev,CV%,P25,P75\n';
+      const body=statRows.map(r=>r.map((x,i)=>i===0?x:(+x).toFixed(3)).join(',')).join('\n');
+      exportCSV('descriptive_statistics.csv', header+body);
+    };
+  },0);
+
+  // ---- Rainfall analysis ----
+  if(rainCol){
+    const rv=rows.map(r=>({d:dateCol?Date.parse(r[dateCol]):null, v:parseFloat(r[rainCol])})).filter(r=>!isNaN(r.v));
+    const vals=rv.map(r=>r.v);
+    const rainyDays=vals.filter(v=>v>=rainyThr).length;
+    const nonRainy=vals.length-rainyDays;
+    const heavyDays=vals.filter(v=>v>=heavyThr).length;
+    let sorted=[...rv]; if(dateCol) sorted=sorted.filter(r=>r.d).sort((a,b)=>a.d-b.d);
+    let max5=0; for(let i=0;i<sorted.length-4;i++){const s=sorted.slice(i,i+5).reduce((a,r)=>a+r.v,0); if(s>max5)max5=s;}
+    let curWet=0,maxWet=0,curDry=0,maxDry=0;
+    sorted.forEach(r=>{ if(r.v>=rainyThr){curWet++;curDry=0;} else {curDry++;curWet=0;} maxWet=Math.max(maxWet,curWet); maxDry=Math.max(maxDry,curDry); });
+    html+=`<div class="panel"><div class="sec-title">4 · Rainfall Analysis (${rainCol})</div><div class="stats">
+      <div class="stat"><div class="v">${vals.reduce((a,b)=>a+b,0).toFixed(1)}</div><div class="l">Total rainfall (mm)</div></div>
+      <div class="stat"><div class="v">${rainyDays} (${(rainyDays/vals.length*100).toFixed(1)}%)</div><div class="l">Rainy days (≥${rainyThr}mm)</div></div>
+      <div class="stat"><div class="v">${nonRainy} (${(nonRainy/vals.length*100).toFixed(1)}%)</div><div class="l">Non-rainy days</div></div>
+      <div class="stat"><div class="v">${heavyDays}</div><div class="l">Heavy days (≥${heavyThr}mm)</div></div>
+      <div class="stat"><div class="v">${arrMax(vals).toFixed(1)}</div><div class="l">Max 1-day rainfall</div></div>
+      <div class="stat"><div class="v">${max5.toFixed(1)}</div><div class="l">Max 5-day rainfall</div></div>
+      <div class="stat"><div class="v">${maxWet}</div><div class="l">Longest wet spell (days)</div></div>
+      <div class="stat"><div class="v">${maxDry}</div><div class="l">Longest dry spell (days)</div></div>
+    </div><div class="formula">rainy day: Pᵢ ≥ θᵣ &nbsp;·&nbsp; heavy day: Pᵢ ≥ θₕ &nbsp;·&nbsp; R₅ = maxⱼ Σᵢ₌ⱼ^(j+4) Pᵢ</div><div class="note">5-day and streak values assume records are (or have been sorted) daily and chronological once a date column is present.</div></div>`;
+  }
+
+  // ---- Temporal analysis ----
+  if(dateCol && rainCol){
+    const byYear={}, byMonth=Array(12).fill(0), byMonthN=Array(12).fill(0), seasons={SW:0,NE:0,JanMay:0};
+    rows.forEach(r=>{
+      const d=new Date(r[dateCol]); const v=parseFloat(r[rainCol]);
+      if(isNaN(d.getTime())||isNaN(v)) return;
+      const y=d.getFullYear(), mo=d.getMonth();
+      byYear[y]=(byYear[y]||0)+v; byMonth[mo]+=v; byMonthN[mo]++;
+      if(mo>=5&&mo<=8) seasons.SW+=v; else if(mo>=9&&mo<=11) seasons.NE+=v; else seasons.JanMay+=v;
+    });
+    const years=Object.keys(byYear).sort();
+    html+=`<div class="panel"><div class="sec-title">5 · Temporal Analysis</div>
+    <div class="row">
+      <label>Annual bar colour</label><input type="color" id="annColor" value="${chartColors.ann}">
+      <label>Monthly bar colour</label><input type="color" id="monColor" value="${chartColors.mon}">
+      <button id="exportTemporal">Export annual+monthly (CSV)</button>
+    </div>
+    <div class="chartbox"><canvas id="annChart"></canvas></div>
+    <div class="chartbox"><canvas id="monChart"></canvas></div>
+    <div class="stats">
+      <div class="stat"><div class="v">${seasons.SW.toFixed(0)}</div><div class="l">SW Monsoon (Jun–Sep)</div></div>
+      <div class="stat"><div class="v">${seasons.NE.toFixed(0)}</div><div class="l">NE Monsoon (Oct–Dec)</div></div>
+      <div class="stat"><div class="v">${seasons.JanMay.toFixed(0)}</div><div class="l">Jan–May</div></div>
+    </div></div>`;
+    const monthNames=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    setTimeout(()=>{
+      const annChart=new Chart(document.getElementById('annChart'),{type:'bar',data:{labels:years,datasets:[{label:'Annual rainfall (mm)',data:years.map(y=>byYear[y]),backgroundColor:chartColors.ann}]},options:baseOpts('mm')});
+      const monChart=new Chart(document.getElementById('monChart'),{type:'bar',data:{labels:monthNames,datasets:[{label:'Mean monthly rainfall (mm)',data:byMonth.map((s,i)=>byMonthN[i]?s/byMonthN[i]:0),backgroundColor:chartColors.mon}]},options:baseOpts('mm')});
+      charts.push(annChart,monChart);
+      document.getElementById('annColor').oninput=e=>{chartColors.ann=e.target.value;annChart.data.datasets[0].backgroundColor=e.target.value;annChart.update();};
+      document.getElementById('monColor').oninput=e=>{chartColors.mon=e.target.value;monChart.data.datasets[0].backgroundColor=e.target.value;monChart.update();};
+      document.getElementById('exportTemporal').onclick=()=>{
+        let csv='Year,AnnualRainfall_mm\n'+years.map(y=>`${y},${byYear[y].toFixed(2)}`).join('\n');
+        csv+='\n\nMonth,MeanRainfall_mm\n'+monthNames.map((m,i)=>`${m},${(byMonthN[i]?byMonth[i]/byMonthN[i]:0).toFixed(2)}`).join('\n');
+        exportCSV('temporal_analysis.csv', csv);
+      };
+    },0);
+  }
+
+  // ---- Cyclone summary ----
+  if(cycIdCol){
+    const groups={};
+    rows.forEach(r=>{const id=r[cycIdCol]; if(!id) return; (groups[id]=groups[id]||[]).push(r);});
+    const windCol=headers.find(h=>roles[h]==='windspeed');
+    html+=`<div class="panel"><div class="sec-title">6 · Cyclone Summary</div><div class="tblwrap"><table>
+    <tr><th>Cyclone</th><th>Records</th><th>Start</th><th>End</th>${windCol?'<th>Max Wind</th>':''}</tr>`;
+    Object.entries(groups).forEach(([id,rs])=>{
+      let ds=dateCol?rs.map(r=>Date.parse(r[dateCol])).filter(d=>!isNaN(d)):[];
+      const start=ds.length?new Date(arrMin(ds)).toISOString().slice(0,10):'—';
+      const end=ds.length?new Date(arrMax(ds)).toISOString().slice(0,10):'—';
+      const maxW=windCol?arrMax(rs.map(r=>parseFloat(r[windCol])).filter(v=>!isNaN(v))):null;
+      html+=`<tr><td>${escapeHTML(id)}</td><td>${rs.length}</td><td>${start}</td><td>${end}</td>${windCol?`<td>${isFinite(maxW)?maxW.toFixed(1):'—'}</td>`:''}</tr>`;
+    });
+    html+=`</table></div></div>`;
+  }
+
+  // ---- Data Heatmap ----
+  const HC={ramp:'default',ff:'',fs:12,w:0,h:0,bg:'',title:'',edit:false,ov:{}};
+  html+=`<div class="panel"><div class="sec-title">7 · Data Heatmap</div>
+  <details class="gtb"><summary>Customize &amp; export &middot; Data Heatmap</summary><div class="gtbr">
+  <label>Colour ramp <select id="hcRamp">${['default','blues','greens','warm','viridis','grey'].map(n=>`<option value="${n}"${HC.ramp==n?' selected':''}>${n}</option>`).join('')}</select></label>
+  <label>Font <select id="hcFont"><option value="">Default</option><option value="Inter,sans-serif">Inter</option><option value="Arial,Helvetica,sans-serif">Arial</option><option value="Georgia,serif">Georgia</option><option value="'Times New Roman',serif">Times New Roman</option><option value="'Courier New',monospace">Courier New</option><option value="Verdana,sans-serif">Verdana</option></select></label>
+  <label>Size <input type="number" id="hcSize" min="8" max="28" value="12"></label>
+  <label>Width px <input type="number" id="hcW" min="150" max="2400" step="10" placeholder="auto"></label>
+  <label>Height px <input type="number" id="hcH" min="120" max="900" step="10" placeholder="auto"></label>
+  <label>Background <input type="color" id="hcBg" value="#ffffff"></label><button id="hcBgClr">Auto bg</button>
+  <label>Title <input type="text" id="hcTitle" placeholder="heatmap title" style="width:200px"></label>
+  <label><input type="checkbox" id="hcEdit"> Edit cells (type, or paste from Excel/Word)</label>
+  <button id="hcCsv">CSV</button><button id="hcXlsx">Excel</button><button id="hcDoc">Word</button><button id="hcReset">Reset</button></div></details>
+  <div class="row"><label>Columns</label><div id="heatCols" class="row" style="gap:8px"></div></div>
+  <div class="row">
+    <label>Start row</label><input type="number" id="heatStart" value="1" min="1" max="${rows.length}" style="width:70px">
+    <label>Row count</label><input type="number" id="heatCount" value="${Math.min(rows.length,200)}" min="1" max="1000" style="width:80px">
+    <button id="buildHeat">Update heatmap</button>
+  </div>
+  <div class="note">Detected ${rows.length} rows — the first 200 are shown by default (up to 1000 at a time) so the page stays fast; change the start row to move through the data.</div>
+  <div id="heatWrap" class="tblwrap"></div></div>`;
+  setTimeout(()=>{
+    const colsBox=document.getElementById('heatCols');
+    numericCols.forEach((h,i)=>{
+      const id='hc_'+i;
+      colsBox.innerHTML+=`<label style="display:inline-flex;align-items:center;gap:4px;font-size:0.78rem"><input type="checkbox" id="${id}" data-col="${escapeHTML(h)}" ${i<6?'checked':''}> ${escapeHTML(h)}</label>`;
+    });
+    renderHeatmap();
+    document.getElementById('buildHeat').onclick=renderHeatmap;heatInit();
+  },0);
+
+  html+=window.__galHTML?window.__galHTML():'';
+  setTimeout(()=>{if(window.__galInit)window.__galInit();},0);
+  // ---- Correlation ----
+  const allCorrCols=numericCols.filter(h=>h!==latCol&&h!==lonCol && colVals[h] && colVals[h].length>2);
+  const corrCols=allCorrCols;
+  if(corrCols.length>1){
+    html+=`<div class="panel"><div class="sec-title">8 · Correlation (Pearson)</div><div class="tblwrap"><table><tr><th></th>${corrCols.map(c=>`<th>${escapeHTML(c)}</th>`).join('')}</tr>`;
+    corrCols.forEach(r=>{
+      html+=`<tr><th>${escapeHTML(r)}</th>`+corrCols.map(c=>{
+        const n=Math.min(colVals[r].length,colVals[c].length);
+        const rr=pearson(colVals[r].slice(0,n),colVals[c].slice(0,n));
+        const bg=rr>0?`rgba(63,182,201,${Math.abs(rr)*0.5})`:`rgba(224,97,107,${Math.abs(rr)*0.5})`;
+        return `<td style="background:${bg}">${isNaN(rr)?'—':rr.toFixed(2)}</td>`;
+      }).join('')+'</tr>';
+    });
+    html+='</table></div><div class="formula">r = Σ(xᵢ − x̄)(yᵢ − ȳ) / √[ Σ(xᵢ − x̄)² · Σ(yᵢ − ȳ)² ]</div>';
+    if(allCorrCols.length>8) html+=`<div class="note">Table scrolls horizontally for datasets with many parameters. Use the pair selector below for a focused view of any two variables.</div>`;
+    html+=`<div class="row" style="margin-top:14px">
+      <label>X variable</label><select id="corrX">${allCorrCols.map(p=>`<option value="${p}">${p}</option>`).join('')}</select>
+      <label>Y variable</label><select id="corrY">${allCorrCols.map((p,i)=>`<option value="${p}" ${i===1?'selected':''}>${p}</option>`).join('')}</select>
+    </div>
+    <div class="stats" id="corrStat"></div>
+    <div class="chartbox"><canvas id="corrChart"></canvas></div></div>`;
+    setTimeout(()=>{
+      const xSel=document.getElementById('corrX'), ySel=document.getElementById('corrY');
+      const update=()=>drawCorrScatter(xSel.value,ySel.value,colVals);
+      xSel.onchange=update; ySel.onchange=update; update();
+    },0);
+  }
+
+  document.getElementById('out').innerHTML=html;
+
+  function drawCorrScatter(xh,yh,colVals){
+    const xv=rows.map(r=>parseFloat(r[xh])), yv=rows.map(r=>parseFloat(r[yh]));
+    const allPts=xv.map((x,i)=>({x,y:yv[i]})).filter(p=>!isNaN(p.x)&&!isNaN(p.y));
+    const rr=pearson(allPts.map(p=>p.x),allPts.map(p=>p.y));
+    const step=Math.max(1,Math.ceil(allPts.length/2500)),pts=step>1?allPts.filter((_,i)=>i%step===0):allPts;
+    document.getElementById('corrStat').innerHTML=`
+      <div class="stat"><div class="v">${isNaN(rr)?'—':rr.toFixed(3)}</div><div class="l">Pearson r (${xh} vs ${yh})</div></div>
+      <div class="stat"><div class="v">${allPts.length}</div><div class="l">Paired observations${step>1?` (plotting every ${step}th, ${pts.length} points)`:''}</div></div>`;
+    const oldChart=charts.find(c=>c.canvas && c.canvas.id==='corrChart');
+    if(oldChart){oldChart.destroy(); charts=charts.filter(c=>c!==oldChart);}
+    const styles=getComputedStyle(document.documentElement),sub=styles.getPropertyValue('--sub').trim(),grid=styles.getPropertyValue('--grid').trim();
+    charts.push(new Chart(document.getElementById('corrChart'),{type:'scatter',data:{datasets:[{label:xh+' vs '+yh,data:pts,backgroundColor:'#3fb6c9',pointRadius:3}]},options:{...baseOpts(yh),animation:false,scales:{x:{title:{display:true,text:xh,color:sub},ticks:{color:sub},grid:{color:grid}},y:{title:{display:true,text:yh,color:sub},ticks:{color:sub},grid:{color:grid}}}}}));
+  }
+
+  function heatColor(t){
+    const stops=[[44,111,176],[63,182,201],[242,225,74],[242,165,65],[224,97,107]];
+    t=Math.max(0,Math.min(1,t));
+    const seg=Math.min(3,Math.floor(t*4)); const f=t*4-seg;
+    const a=stops[seg],b=stops[seg+1];
+    return `rgb(${Math.round(a[0]+(b[0]-a[0])*f)},${Math.round(a[1]+(b[1]-a[1])*f)},${Math.round(a[2]+(b[2]-a[2])*f)})`;
+  }
+  const HR={default:null,blues:['#eaf3fb','#4a90d9','#08306b'],greens:['#f0f9e8','#7bccc4','#0b5d1e'],warm:['#ffffb2','#fd8d3c','#bd0026'],viridis:['#440154','#21908d','#fde725'],grey:['#f0f0f0','#969696','#252525']};
+  function hRamp(t,st){t=Math.max(0,Math.min(1,t));const x=t*(st.length-1),i=Math.min(st.length-2,Math.floor(x)),f=x-i,p=k=>[1,3,5].map(j=>parseInt(st[k].substr(j,2),16)),a=p(i),b=p(i+1);return `rgb(${a.map((v,k)=>Math.round(v+(b[k]-v)*f)).join(',')})`;}
+  const hTxt=c=>{const m=c.match(/\d+/g).map(Number);return (.299*m[0]+.587*m[1]+.114*m[2])>140?'#0a1420':'#ffffff';};
+  function renderHeatmap(){
+    const checked=[...document.querySelectorAll('#heatCols input:checked')].map(c=>c.dataset.col),start=Math.max(1,parseInt(document.getElementById('heatStart').value)||1),count=Math.max(1,Math.min(rows.length,1000,parseInt(document.getElementById('heatCount').value)||20)),wrap=document.getElementById('heatWrap');
+    if(!checked.length){wrap.innerHTML='<div class="empty">Select at least one column above.</div>';return;}
+    const slice=rows.slice(start-1,start-1+count),bounds={};
+    checked.forEach(h=>{const v=rows.map(r=>parseFloat(r[h])).filter(x=>!isNaN(x));bounds[h]={min:arrMin(v),max:arrMax(v)};});
+    const ed=HC.edit?' contenteditable="true"':'',esc2=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+    let t=(HC.title?`<div style="font-weight:700;margin:0 0 6px">${esc2(HC.title)}</div>`:'')+`<table><tr><th>Row</th>${checked.map(h=>`<th>${escapeHTML(h)}</th>`).join('')}</tr>`;
+    slice.forEach((r,i)=>{t+=`<tr><td>${start+i}</td>`+checked.map(h=>{const k=(start+i)+'|'+h,has=k in HC.ov,v=has?HC.ov[k]:parseFloat(r[h]);
+      if(v===null||isNaN(v))return `<td${ed} data-k="${escapeHTML(k)}" style="background:var(--field)">${has?'':'\u2014'}</td>`;
+      const b=bounds[h],n=(v-b.min)/((b.max-b.min)||1),bg=HR[HC.ramp]?hRamp(n,HR[HC.ramp]):heatColor(n);
+      return `<td${ed} data-k="${escapeHTML(k)}" style="background:${bg};color:${hTxt(bg)};font-weight:600">${(+v).toFixed(2)}</td>`;}).join('')+'</tr>';});
+    wrap.innerHTML=t+'</table>';
+    const s=wrap.style;s.width=HC.w?HC.w+'px':'';s.maxWidth='100%';s.height=HC.h?HC.h+'px':'';s.maxHeight=HC.h?HC.h+'px':'';s.background=HC.bg;s.fontFamily=HC.ff;s.fontSize=HC.fs!=12?HC.fs+'px':'';s.color=HC.bg?'#111':'';
+  }
+  function heatInit(){const $h=id=>document.getElementById(id),w=$h('heatWrap');
+    const bind=(id,fn)=>{const e=$h(id);if(e)e.onchange=()=>{fn(e);renderHeatmap();};};
+    bind('hcRamp',e=>HC.ramp=e.value);bind('hcFont',e=>HC.ff=e.value);bind('hcSize',e=>HC.fs=Math.min(28,Math.max(8,+e.value||12)));bind('hcW',e=>HC.w=+e.value||0);bind('hcH',e=>HC.h=+e.value||0);bind('hcBg',e=>HC.bg=e.value);bind('hcTitle',e=>HC.title=e.value.trim());bind('hcEdit',e=>HC.edit=e.checked);
+    $h('hcBgClr').onclick=()=>{HC.bg='';renderHeatmap();};
+    $h('hcReset').onclick=()=>{Object.assign(HC,{ramp:'default',ff:'',fs:12,w:0,h:0,bg:'',title:'',edit:false,ov:{}});['hcFont','hcW','hcH','hcTitle'].forEach(i=>$h(i).value='');$h('hcSize').value=12;$h('hcEdit').checked=false;$h('hcRamp').value='default';renderHeatmap();};
+    const num=s=>{s=s.trim();if(s==='')return null;const x=+s.replace(/,/g,'');return isNaN(x)?undefined:x;};
+    w.addEventListener('focusout',e=>{const t=e.target;if(!HC.edit||!t.dataset||!t.dataset.k)return;const x=num(t.textContent);if(x!==undefined)HC.ov[t.dataset.k]=x;renderHeatmap();});
+    w.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.k){e.preventDefault();e.target.blur();}});
+    w.addEventListener('paste',e=>{const t=e.target;if(!HC.edit||!t.dataset||!t.dataset.k)return;const txt=(e.clipboardData||window.clipboardData).getData('text')||'';if(!/[\t\n]/.test(txt.trim()))return;e.preventDefault();
+      const tds=[...w.querySelectorAll('tr')].map(tr=>[...tr.querySelectorAll('td[data-k]')]),ri=tds.findIndex(r=>r.includes(t));if(ri<0)return;const ci=tds[ri].indexOf(t);
+      txt.replace(/\r/g,'').replace(/\n+$/,'').split('\n').forEach((ln,i)=>ln.split('\t').forEach((c,j)=>{const cell=tds[ri+i]&&tds[ri+i][ci+j];if(!cell)return;const x=num(c);if(x!==undefined)HC.ov[cell.dataset.k]=x;}));renderHeatmap();});
+    const mat=()=>[...w.querySelectorAll('table tr')].map((tr,i)=>[...tr.children].map(c=>{const s=c.textContent.trim();return i>0&&s!==''&&!isNaN(+s)?+s:s;}));
+    $h('hcCsv').onclick=()=>saveFile('data_heatmap.csv',mat().map(r=>r.map(v=>{v=String(v);return (v.indexOf(',')>=0||v.indexOf('"')>=0)?'"'+v.replace(/"/g,'""')+'"':v;}).join(',')).join('\n'));
+    $h('hcXlsx').onclick=()=>{if(!window.XLSX)return;const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(mat()),'Heatmap');saveFile('data_heatmap.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));};
+    $h('hcDoc').onclick=()=>{const M=mat(),e=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'),tt=HC.title||'Data Heatmap';
+      const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${e(tt)}</title></head><body style="font-family:Calibri,Arial,sans-serif"><h2>${e(tt)}</h2><table border="1" cellspacing="0" cellpadding="4" style="border-collapse:collapse">${M.map((r,i)=>'<tr>'+r.map(v=>(i?'<td>':'<th>')+e(v)+(i?'</td>':'</th>')).join('')+'</tr>').join('')}</table></body></html>`;
+      saveFile('data_heatmap.doc',new Blob(['\ufeff',html],{type:'application/msword'}));};
+  }
+  function renderHeatmapOld(){
+    const checked=[...document.querySelectorAll('#heatCols input:checked')].map(c=>c.dataset.col);
+    const start=Math.max(1,parseInt(document.getElementById('heatStart').value)||1);
+    const count=Math.max(1,Math.min(rows.length,1000,parseInt(document.getElementById('heatCount').value)||20));
+    const wrap=document.getElementById('heatWrap');
+    if(!checked.length){ wrap.innerHTML='<div class="empty">Select at least one column above.</div>'; return; }
+    const slice=rows.slice(start-1, start-1+count);
+    const bounds={};
+    checked.forEach(h=>{
+      const v=rows.map(r=>parseFloat(r[h])).filter(x=>!isNaN(x));
+      bounds[h]={min:arrMin(v),max:arrMax(v)};
+    });
+    let t=`<table><tr><th>Row</th>${checked.map(h=>`<th>${escapeHTML(h)}</th>`).join('')}</tr>`;
+    slice.forEach((r,i)=>{
+      t+=`<tr><td>${start+i}</td>`+checked.map(h=>{
+        const v=parseFloat(r[h]);
+        if(isNaN(v)) return `<td style="background:var(--field)">—</td>`;
+        const b=bounds[h]; const norm=(v-b.min)/((b.max-b.min)||1);
+        return `<td style="background:${heatColor(norm)};color:#0a1420;font-weight:600">${v.toFixed(2)}</td>`;
+      }).join('')+'</tr>';
+    });
+    t+='</table>';
+    wrap.innerHTML=t;
+  }
+}
+
+function baseOpts(unit){
+  const styles=getComputedStyle(document.documentElement);
+  const text=styles.getPropertyValue('--text').trim();
+  const sub=styles.getPropertyValue('--sub').trim();
+  const grid=styles.getPropertyValue('--grid').trim();
+  return {responsive:true,maintainAspectRatio:false,
+    scales:{x:{ticks:{color:sub},grid:{color:grid}},y:{ticks:{color:sub},grid:{color:grid},title:{display:true,text:unit,color:sub}}},
+    plugins:{legend:{labels:{color:text}}}};
+}
+</script>
+<script>
+(function(){
+const $=id=>document.getElementById(id),css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const PAL=['#38bdf8','#2dd4bf','#f5a524','#fb7185','#8b7cf6','#4ade80','#f472b6','#94a3b8','#22d3ee','#fb923c','#60a5fa','#a3e635'];
+const avg=a=>a.reduce((s,x)=>s+x,0)/(a.length||1),mn=a=>a.reduce((p,c)=>c<p?c:p,Infinity),mx=a=>a.reduce((p,c)=>c>p?c:p,-Infinity);
+const qt=(s,p)=>{const i=(s.length-1)*p,l=Math.floor(i),h=Math.ceil(i);return s[l]+(s[h]-s[l])*(i-l);};
+const heat=t=>{const st=[[44,111,176],[63,182,201],[242,225,74],[242,165,65],[224,97,107]];t=Math.max(0,Math.min(1,t));const k=Math.min(3,Math.floor(t*4)),f=t*4-k,a=st[k],b=st[k+1];return`rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*f)).join(',')})`;};
+const N=(r,h)=>parseFloat(r[h]),ok=Number.isFinite,fx=v=>ok(v)?(Math.abs(v)>=1000?v.toFixed(0):+v.toFixed(3)):'—';
+const nat=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
+const stride=(a,m)=>{if(a.length<=m)return a;const k=a.length/m;return Array.from({length:m},(_,i)=>a[Math.floor(i*k)]);};
+const G={};let nc=[],dc,la,lo;
+const CFG={},cf=id=>CFG[id]||(CFG[id]={pal:'default',color:'',ff:'',fs:12,w:0,full:false,bg:'',h:0,o:{},t:{}});
+let ONLY=null,OV={},FOPT={};const ON=id=>!ONLY||ONLY.has(id);
+const UF={gBar:'cat,y,agg',gLine:'cat,y,agg',gPie:'cat,y,agg',gDon:'cat,y,agg',gHist:'y',gSc:'x,y',gBox:'cat,y',gStk2:'cat,stk,y,agg',gArea:'cat,stk,y,agg',gHeat:'cat,stk,y,agg',gRad:'cat,y',gBub:'x,y,sz',gTs:'y',gTsMap:'y',gProf:'e'},FN={cat:'Category',stk:'Stack/columns by',y:'Measure',agg:'Aggregate',x:'X',sz:'Size',e:'Elevation column'},esc=q=>String(q).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const dsel=id=>(UF[id]||'').split(',').filter(Boolean).map(k=>`<label>${FN[k]} <select data-k="o_${k}"><option value="">(same as top)</option>${(FOPT[k]||[]).map(([v,l])=>`<option value="${esc(v)}"${(cf(id).o||{})[k]==v?' selected':''}>${esc(l)}</option>`).join('')}</select></label>`).join('');
+const PALS={default:null,blues:['#08306b','#2171b5','#4292c6','#6baed6','#9ecae1','#c6dbef','#084594','#4a90d9','#7fb3e6','#a8cdf0','#1d4f8f','#5b8def'],warm:['#7f0000','#d7301f','#fc8d59','#fdbb84','#b30000','#ef6548','#fdd49e','#a63603','#e6550d','#fd8d3c','#fdae6b','#d94801'],earth:['#6b4423','#a67c52','#8a9a5b','#556b2f','#c2b280','#7b5e3b','#9c6644','#606c38','#bc6c25','#dda15e','#8d99ae','#4a4e69'],cb:['#0072b2','#e69f00','#009e73','#d55e00','#cc79a7','#56b4e9','#f0e442','#999999','#004d80','#b37400','#00664d','#8c3d00'],grey:['#111111','#444444','#777777','#aaaaaa','#cccccc','#333333','#666666','#999999','#bbbbbb','#222222','#555555','#888888']};
+const RAMPS={default:null,blues:['#eaf3fb','#4a90d9','#08306b'],greens:['#f0f9e8','#7bccc4','#0b5d1e'],warm:['#ffffb2','#fd8d3c','#bd0026'],viridis:['#440154','#21908d','#fde725'],grey:['#f0f0f0','#969696','#252525']};
+const hxr=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
+function rampC(t,st){t=Math.max(0,Math.min(1,t));const x=t*(st.length-1),i=Math.min(st.length-2,Math.floor(x)),a=hxr(st[i]),b=hxr(st[i+1]),f=x-i;return`rgb(${a.map((v,k)=>Math.round(v+(b[k]-v)*f)).join(',')})`;}
+const heatR=(t,id)=>{const r=RAMPS[cf(id).pal];return r?rampC(t,r):heat(t);};
+function hsl2(h,s,l){const a=s*Math.min(l,1-l),f=n=>{const k=(n+h/30)%12;return l-a*Math.max(-1,Math.min(k-3,9-k,1));};return'#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('');}
+function rot(hex,n){const[r,g,b]=hxr(hex).map(v=>v/255),M=Math.max(r,g,b),m=Math.min(r,g,b);let h=0,s=0;const l=(M+m)/2;if(M!=m){const d=M-m;s=l>.5?d/(2-M-m):d/(M+m);h=(M==r?(g-b)/d+(g<b?6:0):M==g?(b-r)/d+2:(r-g)/d+4)*60;}
+ return Array.from({length:Math.max(1,n)},(_,i)=>hsl2((h+360/Math.max(1,n)*i)%360,Math.max(s,.45),Math.min(Math.max(l,.4),.6)));}
+const pal=(id,n)=>{const c=cf(id);return c.color?rot(c.color,n):PALS[c.pal]||null;};
+const sx=(nw,old)=>typeof old==='string'&&/^#[0-9a-f]{8}$/i.test(old)?nw+old.slice(7):nw;
+const fnt=(id,d)=>`${Math.max(7,(+cf(id).fs||12)+d)}px ${cf(id).ff||'IBM Plex Mono'}`;
+const lum=h=>{const[r,g,b]=hxr(h).map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4);});return .2126*r+.7152*g+.0722*b;};
+const TX=(id,v)=>{const b=cf(id).bg;if(!b)return css(v);const dk=lum(b)<.4;return v=='--edge'?(dk?'rgba(255,255,255,.22)':'rgba(0,0,0,.2)'):v=='--sub'?(dk?'#c8d3df':'#445566'):(dk?'#f2f6fa':'#111111');};
+function fixFont(cfg,id){const c=cf(id),fs=+c.fs||12;if(!c.ff&&fs==12&&!c.bg)return;
+ const f={family:c.ff||undefined,size:fs},o=cfg.options=cfg.options||{},p=o.plugins=o.plugins||{},sb=c.bg?TX(id,'--sub'):null,ed=c.bg?TX(id,'--edge'):null,cl=sb?{color:sb}:{};
+ if(sb)o.color=sb;
+ p.legend=p.legend||{};p.legend.labels=Object.assign({},p.legend.labels,{font:f,padding:Math.round(fs*1.1)+4,boxWidth:Math.round(fs*.9)+2},cl);
+ p.tooltip=p.tooltip||{};p.tooltip.titleFont=f;p.tooltip.bodyFont=f;
+ const sc=o.scales=o.scales||{};(cfg.type=='radar'?['r']:['pie','doughnut'].includes(cfg.type)?[]:['x','y']).forEach(n=>{const s=sc[n]=sc[n]||{},gd=ed?{color:ed}:{};
+  if(n=='r'){s.pointLabels=Object.assign({padding:Math.round(fs*.6)+2},s.pointLabels,{font:f},cl);s.ticks=Object.assign({},s.ticks,{font:f},cl);s.grid=Object.assign({},s.grid,gd);s.angleLines=Object.assign({},s.angleLines,gd);}
+  else{s.ticks=Object.assign({autoSkip:true,maxRotation:n=='x'?60:0,autoSkipPadding:Math.round(fs*.8)+4,padding:4},s.ticks,{font:f},cl);s.title=Object.assign({padding:{top:6,bottom:6}},s.title,{font:f},cl);s.grid=Object.assign({},s.grid,gd);}});
+ if(c.bg&&['pie','doughnut'].includes(cfg.type))cfg.data.datasets.forEach(d=>d.borderColor=c.bg);}
+function recolor(cfg,id){const c=cf(id);if(!c.color&&!PALS[c.pal])return;const ds=cfg.data.datasets.filter(d=>!(d.type==='line'&&/^Trend/.test(d.label||''))),pie=['pie','doughnut'].includes(cfg.type),nl=(cfg.data.labels||[]).length;
+ const P=c.color?(ds.length==1&&!pie?[c.color]:rot(c.color,pie?nl:ds.length)):PALS[c.pal];
+ ds.forEach((d,di)=>{const old=d.backgroundColor,ob=typeof old=='string'?old.slice(0,7).toLowerCase():null,bo=d.borderColor;
+  if(Array.isArray(old))d.backgroundColor=old.map((x,i)=>sx(P[i%P.length],x));else if(old!=null)d.backgroundColor=sx(P[di%P.length],old);
+  if(typeof bo=='string'&&(old==null||(ob&&bo.slice(0,7).toLowerCase()==ob)))d.borderColor=sx(P[di%P.length],bo);});}
+
+const ERR=[];function mk(id,cfg){if(!ON(id))return;try{mk_(id,cfg);}catch(e){ERR.push(id+': '+e.message);console.error(id,e);}}
+function applyValues(cfg,id){const v=cf(id).v;if(!v||!cfg.data)return;const L=cfg.data.labels,D=cfg.data.datasets||[];
+ if(L&&v.l&&Object.keys(v.l).length)cfg.data.labels=L.map((l,i)=>v.l[i]!=null?v.l[i]:l);
+ Object.keys(v.d||{}).forEach(key=>{const p=key.split('_').map(Number),d=D[p[0]],i=p[1];if(!d||!d.data||i>=d.data.length)return;if(d.data[i]!==null&&typeof d.data[i]==='object')return;d.data=d.data.slice();d.data[i]=v.d[key];});}
+function vData(id){const ch=G[id];if(!ch)return null;const ds=ch.data.datasets.map((d,i)=>({d,i})).filter(o=>o.d.data&&o.d.data.length&&!(o.d.data[0]!==null&&typeof o.d.data[0]==='object'));if(!ds.length)return null;return{labels:(ch.data.labels||[]).map(String),ds};}
+function vBuild(id,box){const v=vData(id);if(!v){box.innerHTML='<span class="note" style="margin:0">This chart is drawn from raw points (or is not a grid chart), so it has no value grid here. Use the Excel or Word button, edit there, and paste back where it applies.</span>';return;}
+ const n=Math.min(v.labels.length,500);let h='<div style="max-height:260px;overflow:auto;width:100%"><table style="border-collapse:collapse;font-size:12px"><thead><tr><th>Label</th>'+v.ds.map(o=>`<th>${esc(o.d.label||'Series '+(o.i+1))}</th>`).join('')+'</tr></thead><tbody>';
+ for(let r=0;r<n;r++){h+=`<tr><td><input data-k="vcell" data-r="${r}" data-c="-1" value="${esc(v.labels[r])}" style="width:110px"></td>`+v.ds.map(o=>`<td><input data-k="vcell" data-r="${r}" data-c="${o.i}" value="${esc(o.d.data[r]==null?'':o.d.data[r])}" style="width:84px"></td>`).join('')+'</tr>';}
+ box.innerHTML=h+'</tbody></table></div><span class="note" style="margin:0">Edit any cell like in Excel, or copy cells from Excel/Word and paste (Ctrl+V) into a cell. Reset restores the original values.</span>';}
+function vToggle(id,d){const b=d.querySelector('.vbox');if(b.style.display=='none'){vBuild(id,b);b.style.display='block';}else b.style.display='none';}
+function vMsg(id,m){const b=document.querySelector(`.gtb[data-id="${id}"] .vbox`);if(!b)return;b.style.display='block';b.innerHTML='<span class="note" style="margin:0">'+m+'</span>';}
+function vSet(id,t){const c=cf(id),v=c.v=c.v||{l:{},d:{}},r=+t.dataset.r,k=+t.dataset.c;
+ if(k<0)v.l[r]=t.value;else{const s=t.value.trim();if(s==='')v.d[k+'_'+r]=null;else{const x=+s.replace(/,/g,'');if(isNaN(x)){vBuild(id,t.closest('.vbox'));return;}v.d[k+'_'+r]=x;}}render();}
+function vPaste(e){const t=e.target;if(!t||!t.dataset||t.dataset.k!='vcell')return;const d=t.closest('.gtb');if(!d)return;const txt=((e.clipboardData||window.clipboardData).getData('text')||'');if(!/[\t\n]/.test(txt.trim()))return;e.preventDefault();
+ const id=d.dataset.id,c=cf(id),v=c.v=c.v||{l:{},d:{}},dd=vData(id);if(!dd)return;const cols=[-1].concat(dd.ds.map(o=>o.i)),p0=cols.indexOf(+t.dataset.c),r0=+t.dataset.r;
+ txt.replace(/\r/g,'').replace(/\n+$/,'').split('\n').forEach((line,i)=>line.split('\t').forEach((cell,j)=>{const col=cols[p0+j],r=r0+i;if(col===undefined||r>=dd.labels.length)return;
+  if(col<0)v.l[r]=cell.trim();else{const s=cell.trim();if(s==='')v.d[col+'_'+r]=null;else{const x=+s.replace(/,/g,'');if(!isNaN(x))v.d[col+'_'+r]=x;}}}));
+ render();vBuild(id,d.querySelector('.vbox'));}
+function matOf(id){let R=null;if(G[id]){const ch=G[id],ds=ch.data.datasets.filter(d=>d.data&&d.data.length);if(ds[0]&&ds[0].data[0]!==null&&typeof ds[0].data[0]==='object'){R=[['series','x','y','size']];ds.forEach(d=>d.data.forEach(p=>R.push([d.label,p.x,p.y,p.s!=null?p.s:''])));}else{R=[['label'].concat(ds.map(d=>d.label||'value'))];(ch.data.labels||[]).forEach((l,i)=>R.push([l].concat(ds.map(d=>d.data[i]))));}}
+ else if(id=='gHeat'&&HM){R=[[''].concat(HM.ss)];HM.cs.forEach(c=>R.push([c].concat(HM.ss.map(s=>HM.val(c,s)))));}
+ else if(id=='gBox'){R=[['category','n','min','q1','median','q3','max','whisker_low','whisker_high','outliers']].concat(BXS);}
+ else if(id=='gTsMap'){R=[['date','lon','lat','value']];Object.keys(tsPts).sort().forEach(d=>tsPts[d].forEach(p=>R.push([d,p[0],p[1],p[2]])));}
+ return R&&R.length>1?R:null;}
+function xlsxOf(id){const nm=UN.find(u=>u[0]==id)[1],R=matOf(id);if(!R){vMsg(id,'No data to export for this chart yet.');return;}if(!window.XLSX){vMsg(id,'Excel export library did not load. Reload the page and try again.');return;}
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(R),'Chart values');const out=XLSX.write(wb,{type:'array',bookType:'xlsx'});
+ save(nm.toLowerCase().replace(/[^a-z0-9]+/g,'_')+'.xlsx',new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));}
+function docOf(id){const c=cf(id),nm=UN.find(u=>u[0]==id)[1],ttl=(c.t||{}).title||nm,R=matOf(id),eh=s=>esc(s==null?'':s);let img='';
+ try{const el=$(id);if(el&&el.toDataURL)img=`<p><img src="${el.toDataURL('image/png')}" width="560"></p>`;}catch(e){}
+ const tbl=R?'<table border="1" cellspacing="0" cellpadding="4" style="border-collapse:collapse"><tr>'+R[0].map(h=>`<th>${eh(h)}</th>`).join('')+'</tr>'+R.slice(1).map(r=>'<tr>'+r.map(v=>`<td>${eh(v)}</td>`).join('')+'</tr>').join('')+'</table>':'';
+ const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${eh(ttl)}</title></head><body style="font-family:Calibri,Arial,sans-serif"><h2>${eh(ttl)}</h2>${img}${tbl}</body></html>`;
+ save(nm.toLowerCase().replace(/[^a-z0-9]+/g,'_')+'.doc',new Blob(['\ufeff',html],{type:'application/msword'}));}
+function applyText(cfg,id){const t=cf(id).t||{};if(!t.title&&!t.x&&!t.y&&!t.lab&&!t.ser)return;
+ const c=cf(id),fs=+c.fs||12,o=cfg.options=cfg.options||{},p=o.plugins=o.plugins||{},sp=s=>String(s).split(';').map(v=>v.trim());
+ if(t.title)p.title=Object.assign({},p.title,{display:true,text:t.title,color:c.bg?TX(id,'--sub'):undefined,font:{size:fs+3,weight:'600',family:c.ff||undefined},padding:{top:4,bottom:10}});
+ const sc=o.scales=o.scales||{};
+ [['x',t.x],['y',t.y]].forEach(([n,v])=>{if(!v||cfg.type=='radar'||['pie','doughnut'].includes(cfg.type))return;const s=sc[n]=sc[n]||{};s.title=Object.assign({},s.title,{display:true,text:v});});
+ if(t.lab&&cfg.data&&cfg.data.labels){const a=sp(t.lab);cfg.data.labels=cfg.data.labels.map((l,i)=>a[i]?a[i]:l);}
+ if(t.ser&&cfg.data&&cfg.data.datasets){const a=sp(t.ser);cfg.data.datasets.forEach((d,i)=>{if(a[i])d.label=a[i];});}}
+const CJS=['gArea','gBar','gBub','gDon','gHist','gLine','gPie','gProf','gRad','gSc','gStk2','gTs'];
+function txf(id){const t=cf(id).t||{},cj=CJS.includes(id),ax=cj&&!['gPie','gDon','gRad'].includes(id),f=(k,l,ph,w)=>`<label>${l} <input type="text" data-k="t_${k}" value="${esc(t[k]||'')}" placeholder="${ph}" style="width:${w}px"></label>`;
+ return `<span class="note" style="margin:0;width:100%;display:block">Edit text manually (press Enter or click away to apply; separate several labels or names with ;)</span>`+f('title','Title','chart title',170)+(ax?f('x','X axis title','x label',130)+f('y','Y axis title','y label',130):'')+(cj?f('lab','Labels','A; B; C',170)+f('ser','Series names','S1; S2',150):'');}
+function mk_(id,cfg){applyValues(cfg,id);applyText(cfg,id);fixFont(cfg,id);recolor(cfg,id);if(G[id])G[id].destroy();cfg.options=Object.assign({responsive:true,maintainAspectRatio:false,animation:{duration:200}},cfg.options);G[id]=new Chart($(id),cfg);}
+let PT=null;
+function catVal(r,i,k){if(k=='__y'||k=='__m'){if(!PT||PT.r!==rows||PT.d!==dc){PT=rows.map(q=>Date.parse(q[dc]));PT.r=rows;PT.d=dc;}const t=PT[i];if(isNaN(t))return null;const d=new Date(t);return k=='__y'?String(d.getUTCFullYear()):String(d.getUTCMonth()+1).padStart(2,'0');}
+ if(k=='__b'){const B=Math.ceil(rows.length/12),s=Math.floor(i/B)*B;return`Rows ${s+1}–${Math.min(rows.length,s+B)}`;}const v=r[k];return v===''||v==null?null:String(v);}
+const ag=(a,m)=>m=='count'?a.length:m=='sum'?a.reduce((s,x)=>s+x,0):m=='max'?mx(a):m=='min'?mn(a):avg(a);
+function grp(ck,y,m){const mp=new Map(),cn=new Map();rows.forEach((r,i)=>{const c=catVal(r,i,ck),v=m=='count'?1:N(r,y);if(c==null||(m!='count'&&!ok(v)))return;(mp.get(c)||mp.set(c,[]).get(c)).push(v);});
+ let ks=[...mp.keys()];if(ks.length>12){ks.sort((a,b)=>mp.get(b).length-mp.get(a).length);ks=ks.slice(0,12);}return{ks:ks.sort(nat),mp};}
+function grp2(ck,sk,y,m,lim){const mp=new Map(),cc=new Map(),sc=new Map();rows.forEach((r,i)=>{const c=catVal(r,i,ck),s=catVal(r,i,sk),v=m=='count'?1:N(r,y);if(c==null||s==null||(m!='count'&&!ok(v)))return;cc.set(c,(cc.get(c)||0)+1);sc.set(s,(sc.get(s)||0)+1);const k=c+'\u0001'+s;(mp.get(k)||mp.set(k,[]).get(k)).push(v);});
+ const top=(q,n)=>[...q.keys()].sort((a,b)=>q.get(b)-q.get(a)).slice(0,n).sort(nat);return{cs:top(cc,12),ss:top(sc,lim),val:(c,s)=>{const a=mp.get(c+'\u0001'+s);return a?ag(a,m):null;}};}
+function cv(id){const c=$(id),d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*d;c.height=h*d;const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,w,h);return{c:x,w,h};}
+function render(){ERR.length=0;const prof=new Map();UN.forEach(([id])=>{const o=Object.assign({},cf(id).o),k=JSON.stringify(o);(prof.get(k)||prof.set(k,{o,ids:new Set()}).get(k)).ids.add(id);});
+ [...prof.values()].sort((a,b)=>Object.keys(b.o).length-Object.keys(a.o).length).forEach(p=>{ONLY=p.ids;OV=p.o;try{render_();}catch(e){ERR.push(e.message);console.error(e);}});ONLY=null;OV={};
+ if(ERR.length){$('gNote').innerHTML+=`<br><b style="color:var(--bad,#e0616b)">Some charts could not be drawn:</b> ${ERR.map(x=>x.replace(/</g,'&lt;')).join(' · ')}`;}}
+function render_(){
+ if(typeof Chart==='undefined'){$('gNote').textContent='The chart library (Chart.js) could not be loaded in this browser, so charts cannot be drawn. Check your connection or any content blocker, then reload the page and upload the file again.';return;}
+ Chart.defaults.color=css('--sub');Chart.defaults.borderColor=css('--edge');applySizes();
+ let ck=OV.cat||$('gCat').value,sk=OV.stk||$('gStk').value,y=OV.y||$('gY').value,m=OV.agg||$('gAgg').value,X=OV.x||$('gX').value,SZ=OV.sz||$('gS').value,E=OV.e||$('gE').value;const u=m=='count'?'Count':`${m} of ${y}`,txt=css('--text');
+ ['gBar','gLine','gPie','gDon','gHist','gSc','gBox','gStk2','gArea','gHeat','gRad','gBub'].forEach(i=>{const t=$(i+'T');if(t&&ON(i))t.textContent=(['gHist','gSc','gBub'].includes(i)?'':u);});
+ let fb='';if(!grp(ck,y,m).ks.length&&ck!='__b'){fb=` The Category “${ck}” had no usable values, so Row blocks are used instead.`;ck='__b';if(!OV.cat)$('gCat').value='__b';}
+ if(!grp(sk,y,m).ks.length&&sk!='__b')sk='__b';
+ const{ks,mp}=grp(ck,y,m),vals=ks.map(k=>ag(mp.get(k),m));
+ if(!ks.length){$('gNote').textContent='No usable values for this Category/Measure combination — try other columns.';}else $('gNote').textContent=`Charts use ${rows.length} uploaded rows. Categories are limited to the 12 most frequent values.`+fb;
+ const bg=ks.map((_,i)=>PAL[i%12]);
+ mk('gBar',{type:'bar',data:{labels:ks,datasets:[{data:vals,backgroundColor:bg}]},options:{layout:{padding:{top:(+cf('gBar').fs||12)+8}},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${u}: ${fx(c.parsed.y)}`}}}},plugins:[{id:'lb',afterDatasetsDraw(c){const x=c.ctx;x.save();x.fillStyle=TX('gBar','--text');x.font=fnt('gBar',-3);x.textAlign='center';let last=-1e9;c.getDatasetMeta(0).data.forEach((b,i)=>{const t=fx(vals[i]),wd=x.measureText(t).width;if(b.x-wd/2>last+4){x.fillText(t,b.x,b.y-4);last=b.x+wd/2;}});x.restore();}}]});
+ mk('gLine',{type:'line',data:{labels:ks,datasets:[{label:u,data:vals,borderColor:PAL[0],backgroundColor:PAL[0],tension:.25}]},options:{plugins:{legend:{display:false}}}});
+ const pv=vals.map(v=>Math.max(0,v)),pt=pv.reduce((s,x)=>s+x,0)||1,pl={plugins:{legend:{position:'right',labels:{boxWidth:10}},tooltip:{callbacks:{label:c=>`${c.label}: ${fx(vals[c.dataIndex])} (${(pv[c.dataIndex]/pt*100).toFixed(1)}%)`}}}};
+ mk('gPie',{type:'pie',data:{labels:ks,datasets:[{data:pv,backgroundColor:bg,borderColor:css('--card')}]},options:pl});mk('gDon',{type:'doughnut',data:{labels:ks,datasets:[{data:pv,backgroundColor:bg,borderColor:css('--card')}]},options:pl});
+ const yv=rows.map(r=>N(r,y)).filter(ok),lo_=mn(yv),hi_=mx(yv),B=12,w=(hi_-lo_)/B||1,hc=Array(B).fill(0);yv.forEach(v=>hc[Math.min(B-1,Math.floor((v-lo_)/w))]++);
+ mk('gHist',{type:'bar',data:{labels:hc.map((_,i)=>fx(lo_+w*(i+.5))),datasets:[{data:hc,backgroundColor:css('--accent2'),categoryPercentage:1,barPercentage:.96}]},options:{plugins:{legend:{display:false},tooltip:{callbacks:{title:c=>`${fx(lo_+w*c[0].dataIndex)} – ${fx(lo_+w*(c[0].dataIndex+1))}`,label:c=>c.parsed.y+' rows'}}},scales:{y:{title:{display:true,text:'Rows'}},x:{title:{display:true,text:y}}}}});if(ON('gHist'))$('gHistT').textContent=`n ${yv.length} · mean ${fx(avg(yv))} · min ${fx(lo_)} · max ${fx(hi_)}`;
+ const pp=stride(rows.map(r=>({x:N(r,X),y:N(r,y)})).filter(p=>ok(p.x)&&ok(p.y)),2000),mx_=avg(pp.map(p=>p.x)),my=avg(pp.map(p=>p.y));let sxy=0,sxx=0,syy=0;pp.forEach(p=>{sxy+=(p.x-mx_)*(p.y-my);sxx+=(p.x-mx_)**2;syy+=(p.y-my)**2;});const b1=sxy/sxx,b0=my-b1*mx_,rr=sxy/Math.sqrt(sxx*syy),xs=pp.map(p=>p.x);
+ mk('gSc',{type:'scatter',data:{datasets:[{label:`${X} vs ${y}`,data:pp,backgroundColor:PAL[0]+'99',pointRadius:2},{type:'line',label:`Trend (r = ${fx(rr)})`,data:pp.length>1?[{x:mn(xs),y:b0+b1*mn(xs)},{x:mx(xs),y:b0+b1*mx(xs)}]:[],borderColor:PAL[1],borderWidth:2,pointRadius:0}]},options:{scales:{x:{title:{display:true,text:X}},y:{title:{display:true,text:y}}}}});if(ON('gSc'))$('gScT').textContent=`${X} vs ${y}`;
+ if(ON('gBox'))try{box(ck,y);}catch(e){ERR.push('box: '+e.message);}
+ const g2=grp2(ck,sk,y,m,6);
+ mk('gStk2',{type:'bar',data:{labels:g2.cs,datasets:g2.ss.map((s,j)=>({label:s,backgroundColor:PAL[j],data:g2.cs.map(c=>g2.val(c,s))}))},options:{scales:{x:{stacked:true},y:{stacked:true}}}});
+ mk('gArea',{type:'line',data:{labels:g2.cs,datasets:g2.ss.map((s,j)=>({label:s,borderColor:PAL[j],backgroundColor:PAL[j]+'88',fill:true,tension:.25,pointRadius:0,data:g2.cs.map(c=>g2.val(c,s))}))},options:{scales:{y:{stacked:true}}}});
+ const hv=[];g2.cs.forEach(c=>g2.ss.forEach(s=>{const v=g2.val(c,s);if(v!=null)hv.push(v);}));let h0=mn(hv),h1=mx(hv);
+ const g3=grp2(ck,sk,y,m,12);{const h3=[];g3.cs.forEach(c=>g3.ss.forEach(s=>{const v=g3.val(c,s);if(v!=null)h3.push(v);}));h0=mn(h3);h1=mx(h3);HM={cs:g3.cs,ss:g3.ss,val:g3.val,h0,h1};}if(ON('gHeat'))$('gHeat').innerHTML=`<table><tr><th>${ck.startsWith('__')?'':escapeHTML(ck)}</th>${g3.ss.map(s=>`<th>${escapeHTML(s)}</th>`).join('')}</tr>`+g3.cs.map(c=>`<tr><th>${escapeHTML(c)}</th>`+g3.ss.map(s=>{const v=g3.val(c,s);return v==null?'<td>—</td>':`<td style="background:${heatR((v-h0)/(h1-h0||1),'gHeat')};color:#111;text-align:center">${fx(v)}</td>`;}).join('')+'</tr>').join('')+'</table>';
+ const rc=nc.filter(h=>h!=la&&h!=lo).slice(0,8);
+ if(rc.length>=3){const mm=rc.map(h=>{const v=rows.map(r=>N(r,h)).filter(ok);return[mn(v),mx(v)];});
+  mk('gRad',{type:'radar',data:{labels:rc,datasets:ks.slice(0,4).map((k,j)=>{const rs=rows.filter((r,i)=>catVal(r,i,ck)===k);return{label:k,borderColor:PAL[j],backgroundColor:PAL[j]+'33',data:rc.map((h,i)=>{const v=rs.map(r=>N(r,h)).filter(ok);return v.length&&mm[i][1]>mm[i][0]?(avg(v)-mm[i][0])/(mm[i][1]-mm[i][0]):0;})};})},options:{scales:{r:{min:0,max:1,ticks:{display:false}}},plugins:{tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.parsed.r.toFixed(2)} (0–1 scaled)`}}}}});if(ON('gRad'))$('gRadT').textContent='means scaled 0–1 per column';}
+ else if(G.gRad){G.gRad.destroy();delete G.gRad;}
+ const bp=stride(rows.map(r=>({x:N(r,X),y:N(r,y),s:N(r,SZ)})).filter(p=>ok(p.x)&&ok(p.y)&&ok(p.s)),300),s0=mn(bp.map(p=>p.s)),s1=mx(bp.map(p=>p.s));
+ mk('gBub',{type:'bubble',data:{datasets:[{label:`${X} / ${y} / size ${SZ}`,data:bp.map(p=>({x:p.x,y:p.y,r:3+15*(p.s-s0)/(s1-s0||1),s:p.s})),backgroundColor:PAL[2]+'88'}]},options:{plugins:{tooltip:{callbacks:{label:c=>`${X} ${fx(c.raw.x)}, ${y} ${fx(c.raw.y)}, ${SZ} ${fx(c.raw.s)}`}}},scales:{x:{title:{display:true,text:X}},y:{title:{display:true,text:y}}}}});if(ON('gBub'))$('gBubT').textContent=`size = ${SZ}`;
+ // 15 profile
+ const pr=[];let dist=0,prev=null;rows.forEach((r,i)=>{const e=N(r,E);if(!ok(e))return;if(la&&lo){const a=N(r,la),b=N(r,lo);if(!ok(a)||!ok(b))return;if(prev){const R=6371,d1=(a-prev[0])*Math.PI/180,d2=(b-prev[1])*Math.PI/180,h=Math.sin(d1/2)**2+Math.cos(prev[0]*Math.PI/180)*Math.cos(a*Math.PI/180)*Math.sin(d2/2)**2;dist+=2*R*Math.asin(Math.sqrt(h));}prev=[a,b];pr.push({x:dist,y:e});}else pr.push({x:i+1,y:e});});
+ mk('gProf',{type:'line',data:{datasets:[{label:E,data:stride(pr,800),parsing:false,borderColor:PAL[3],backgroundColor:PAL[3]+'44',fill:true,pointRadius:0,tension:.15}]},options:{parsing:false,plugins:{legend:{display:false}},scales:{x:{type:'linear',title:{display:true,text:la&&lo?'Distance along row order (km)':'Row number'}},y:{title:{display:true,text:E}}}}});if(ON('gProf'))$('gProfT').textContent=la&&lo?'rows treated as a path':'';
+ if(ON('gTs')||ON('gTsMap'))try{ts(y);}catch(e){ERR.push('time series: '+e.message);}
+ }
+// 7 box
+let BX=[],BXS=[],HM=null;
+function box(ck,y){const{ks,mp}=grp(ck,y,'mean'),cs=ks.slice(0,8),{c,w,h}=cv('gBox');BX=[];BXS=[];const BP=pal('gBox',cs.length)||PAL;const all=cs.flatMap(k=>mp.get(k));if(!all.length)return;const lo=mn(all),hi=mx(all),pad=(hi-lo)*.05||1,FS_=+cf('gBox').fs||12,L=Math.max(44,(()=>{c.font=fnt('gBox',-2);return Math.max(...[lo,hi,(lo+hi)/2].map(v=>c.measureText(fx(v)).width))+12;})()),Bt=h-FS_-14,T=FS_,R=w-8,Y=v=>Bt-(v-(lo-pad))/(hi-lo+2*pad)*(Bt-T);
+ c.font=fnt('gBox',-2);c.textAlign='right';c.fillStyle=TX('gBox','--sub');c.strokeStyle=TX('gBox','--edge');for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;c.beginPath();c.moveTo(L,Y(v));c.lineTo(R,Y(v));c.stroke();c.fillText(fx(v),L-4,Y(v)+3);}
+ const bw=(R-L)/cs.length;cs.forEach((k,j)=>{const s=mp.get(k).slice().sort((a,b)=>a-b),cx=L+bw*(j+.5);c.textAlign='center';c.fillStyle=TX('gBox','--sub');let lb=String(k);while(lb.length>2&&c.measureText(lb).width>bw-4)lb=lb.slice(0,-2)+'…';c.fillText(lb,cx,h-8);if(s.length<4)return;
+  const q1=qt(s,.25),q2=qt(s,.5),q3=qt(s,.75),i=q3-q1,wl=s.find(v=>v>=q1-1.5*i),wh=[...s].reverse().find(v=>v<=q3+1.5*i),out=s.filter(v=>v<wl||v>wh),col=BP[j%BP.length];
+  c.strokeStyle=col;c.fillStyle=col+'55';c.lineWidth=1.5;c.beginPath();c.moveTo(cx,Y(wl));c.lineTo(cx,Y(q1));c.moveTo(cx,Y(q3));c.lineTo(cx,Y(wh));c.moveTo(cx-bw*.15,Y(wl));c.lineTo(cx+bw*.15,Y(wl));c.moveTo(cx-bw*.15,Y(wh));c.lineTo(cx+bw*.15,Y(wh));c.stroke();
+  c.fillRect(cx-bw*.28,Y(q3),bw*.56,Y(q1)-Y(q3));c.strokeRect(cx-bw*.28,Y(q3),bw*.56,Y(q1)-Y(q3));c.lineWidth=2.5;c.strokeStyle=TX('gBox','--text');c.beginPath();c.moveTo(cx-bw*.28,Y(q2));c.lineTo(cx+bw*.28,Y(q2));c.stroke();c.lineWidth=1;c.fillStyle=col;stride(out,60).forEach(v=>{c.beginPath();c.arc(cx,Y(v),2,0,7);c.fill();});
+  BXS.push([k,s.length,s[0],q1,q2,q3,s[s.length-1],wl,wh,out.length]);BX.push({a:cx-bw/2,b:cx+bw/2,t:`<b>${k}</b> (n=${s.length})<br>median ${fx(q2)} · Q1 ${fx(q1)} · Q3 ${fx(q3)}<br>min ${fx(s[0])} · max ${fx(s[s.length-1])}<br>whiskers ${fx(wl)}–${fx(wh)} · outliers ${out.length}`});});}
+// 14 time series
+let tsDates=[],tsPts={};
+function ts(y){const day=r=>{const t=Date.parse(r[dc]);return isNaN(t)?null:new Date(t).toISOString().slice(0,10);};
+ if(dc){const mp=new Map();tsPts={};rows.forEach(r=>{const d=day(r),v=N(r,y);if(!d||!ok(v))return;(mp.get(d)||mp.set(d,[]).get(d)).push(v);if(la&&lo){const a=N(r,la),b=N(r,lo);if(ok(a)&&ok(b))(tsPts[d]=tsPts[d]||[]).push([b,a,v]);}});
+  tsDates=[...mp.keys()].sort();mk('gTs',{type:'line',data:{labels:stride(tsDates,400),datasets:[{label:'Mean '+y,data:stride(tsDates,400).map(d=>avg(mp.get(d))),borderColor:PAL[0],pointRadius:0,tension:.2}]},options:{plugins:{legend:{display:false}},scales:{x:{ticks:{maxTicksLimit:8}}}}});$('gTsT').textContent=`daily mean of ${y}`;
+  const hasMap=la&&lo&&tsDates.some(d=>tsPts[d]);$('gTsMapBox').style.display=hasMap?'':'none';if(hasMap){$('gTsR').max=tsDates.length-1;if(+$('gTsR').value>tsDates.length-1)$('gTsR').value=0;tsMap(y);}}
+ else{const v=stride(rows.map(r=>N(r,y)).filter(ok),400);mk('gTs',{type:'line',data:{labels:v.map((_,i)=>i+1),datasets:[{label:y,data:v,borderColor:PAL[0],pointRadius:0}]},options:{plugins:{legend:{display:false}}}});$('gTsT').textContent='no date column detected — shown in row order';$('gTsMapBox').style.display='none';}}
+function tsMap(y){const{c,w,h}=cv('gTsMap'),all=Object.values(tsPts).flat(),x0=mn(all.map(p=>p[0])),x1=mx(all.map(p=>p[0])),y0=mn(all.map(p=>p[1])),y1=mx(all.map(p=>p[1])),v0=mn(all.map(p=>p[2])),v1=mx(all.map(p=>p[2])),d=tsDates[+$('gTsR').value];$('gTsD').textContent=`${d} · ${(tsPts[d]||[]).length} points · colour = ${y} (${fx(v0)} → ${fx(v1)})`;
+ const P=p=>[20+(p[0]-x0)/(x1-x0||1)*(w-40),h-20-(p[1]-y0)/(y1-y0||1)*(h-40)];c.strokeStyle=TX('gTsMap','--edge');c.strokeRect(20,20,w-40,h-40);c.fillStyle=TX('gTsMap','--sub');c.font=fnt('gTsMap',-2);c.fillText(`lon ${fx(x0)}–${fx(x1)} · lat ${fx(y0)}–${fx(y1)}`,22,Math.max(14,(+cf('gTsMap').fs||12)+3),w-44);
+ (tsPts[d]||[]).forEach(p=>{const[a,b]=P(p);c.fillStyle=heatR((p[2]-v0)/(v1-v0||1),'gTsMap');c.beginPath();c.arc(a,b,5,0,7);c.fill();c.strokeStyle='#0008';c.stroke();});}
+// ---- per-chart toolbar: colour, font, size, export ----
+const UN=[['gBar','Bar chart','c'],['gLine','Line chart','c'],['gPie','Pie chart','c'],['gDon','Doughnut chart','c'],['gHist','Histogram','c'],['gSc','Scatter plot','c'],['gBox','Box plot','p'],['gStk2','Stacked bar chart','c'],['gArea','Area chart','c'],['gHeat','Heatmap','r'],['gRad','Radar chart','c'],['gBub','Bubble chart','c'],['gTs','Time-series chart','c'],['gTsMap','Time-series map','r'],['gProf','Elevation profile','c']];
+const unitWrap=id=>id=='gHeat'?$('gHeat'):($(id)&&$(id).parentElement);
+const FONTS=[['','Default'],["Inter,sans-serif",'Inter'],["Arial,Helvetica,sans-serif",'Arial'],["Georgia,serif",'Georgia'],["'Times New Roman',serif",'Times New Roman'],["'Courier New',monospace",'Courier New'],["Verdana,sans-serif",'Verdana']];
+function tb(u){const[id,name,k]=u,c=cf(id),pl=k=='r'?RAMPS:PALS;
+ return`<details class="gtb" data-id="${id}"><summary>Customize &amp; export · ${name}</summary><div class="gtbr">`+dsel(id)+(k=='r'?'':`<label>Colour <input type="color" data-k="color" value="${c.color||'#3fb6c9'}"></label>`)+
+ `<label>${k=='r'?'Colour ramp':'Palette'} <select data-k="pal">${Object.keys(pl).map(n=>`<option value="${n}"${c.pal==n?' selected':''}>${n}</option>`).join('')}</select></label>`+
+ `<label>Font <select data-k="ff">${FONTS.map(f=>`<option value="${f[0]}"${c.ff==f[0]?' selected':''}>${f[1]}</option>`).join('')}</select></label><label>Size <input type="number" data-k="fs" min="8" max="28" value="${c.fs}"></label>`+
+ `<label>Width px <input type="number" data-k="w" min="150" max="2400" step="10" value="${c.w||''}" placeholder="auto"></label><label>Height px <input type="number" data-k="h" min="120" max="900" step="10" value="${c.h||''}" placeholder="auto"></label>`+
+ `<label><input type="checkbox" data-k="full"${c.full?' checked':''}> Full row</label><label>Background <input type="color" data-k="bg" value="${c.bg||'#ffffff'}"></label><button data-k="bgclr">Auto bg</button><span class="note" style="margin:0">or drag the chart's bottom-right corner to resize</span> <button data-k="png">PNG</button><button data-k="csv">CSV</button><button data-k="vedit">Edit values</button><button data-k="xlsx">Excel</button><button data-k="docx">Word</button><button data-k="reset">Reset</button>${txf(id)}<div class="vbox" style="display:none;width:100%"></div></div></details>`;}
+function applySizes(){UN.forEach(([id])=>{const w=unitWrap(id);if(!w)return;const c=cf(id),card=w.closest('.gc');
+ w.style.width=c.w?c.w+'px':'';w.style.maxWidth='100%';w.style.background=c.bg||'';w.style.borderRadius=c.bg?'8px':'';
+ if(card){if(card.dataset.g0===undefined)card.dataset.g0=card.style.gridColumn||'';card.style.gridColumn=c.full?'1/-1':card.dataset.g0;}
+ if(id=='gHeat'){w.style.height=c.h?c.h+'px':'';w.style.maxHeight=c.h?c.h+'px':'250px';w.style.fontFamily=c.ff;w.style.fontSize=(+c.fs||12)!=12?c.fs+'px':'';w.style.color=c.bg?TX(id,'--text'):'';}else w.style.height=c.h?c.h+'px':(w.dataset.h0||'');});}
+const csvq=rows=>rows.map(r=>r.map(v=>{v=v==null?'':String(v);return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(',')).join('\n');
+async function save(n,d){return saveFile(n,d);}
+function png(id){const nm=(!G[id]&&(cf(id).t||{}).title)||UN.find(u=>u[0]==id)[1],sub=($(id+'T')||{}).textContent||'',d=devicePixelRatio||1,ff=cf(id).ff||'sans-serif',o=document.createElement('canvas');let x;
+ if(id=='gHeat'){if(!HM){alert('No data to export for this chart yet.');return;}const cw=76,ch=22,L=96,T=44;o.width=(L+HM.ss.length*cw+10)*d;o.height=(T+HM.cs.length*ch+10)*d;x=o.getContext('2d');x.scale(d,d);x.fillStyle=(cf(id).bg||css('--card'));x.fillRect(0,0,o.width,o.height);x.fillStyle=TX(id,'--text');x.font=`14px ${ff}`;x.fillText(nm+' · '+sub,8,18);x.font=`11px ${ff}`;
+  HM.ss.forEach((s,j)=>x.fillText(s,L+j*cw+4,T-6));HM.cs.forEach((c,i)=>{x.fillStyle=TX(id,'--text');x.fillText(c,6,T+i*ch+15);HM.ss.forEach((s,j)=>{const v=HM.val(c,s);x.fillStyle=v==null?css('--field'):heatR((v-HM.h0)/(HM.h1-HM.h0||1),'gHeat');x.fillRect(L+j*cw,T+i*ch,cw-2,ch-2);if(v!=null){x.fillStyle='#111';x.fillText(fx(v),L+j*cw+4,T+i*ch+15);}});});}
+ else{const el=$(id),pad=28;if(!el||!el.width||!el.height){alert('This chart has no drawn image yet — pick a column or reload the data, then try again.');return;}o.width=el.width;o.height=el.height+pad*d;x=o.getContext('2d');x.fillStyle=(cf(id).bg||css('--card'));x.fillRect(0,0,o.width,o.height);x.fillStyle=TX(id,'--text');x.font=`${14*d}px ${ff}`;x.fillText(nm+(sub?' · '+sub:''),8*d,19*d);x.drawImage(el,0,pad*d);}
+ o.toBlob(b=>{if(b)save(`${nm.toLowerCase().replace(/[^a-z0-9]+/g,'_')}.png`,b);});}
+function csvOf(id){const nm=UN.find(u=>u[0]==id)[1];let R=null;
+ if(G[id]){const ch=G[id],ds=ch.data.datasets.filter(d=>d.data&&d.data.length);if(ds[0]&&ds[0].data[0]!==null&&typeof ds[0].data[0]==='object'){R=[['series','x','y','size']];ds.forEach(d=>d.data.forEach(p=>R.push([d.label,p.x,p.y,p.s!=null?p.s:''])));}else{R=[['label',...ds.map(d=>d.label||'value')]];(ch.data.labels||[]).forEach((l,i)=>R.push([l,...ds.map(d=>d.data[i])]));}}
+ else if(id=='gHeat'&&HM){R=[['',...HM.ss]];HM.cs.forEach(c=>R.push([c,...HM.ss.map(s=>HM.val(c,s))]));}
+ else if(id=='gBox'){R=[['category','n','min','q1','median','q3','max','whisker_low','whisker_high','outliers'],...BXS];}
+ else if(id=='gTsMap'){R=[['date','lon','lat','value']];Object.keys(tsPts).sort().forEach(d=>tsPts[d].forEach(p=>R.push([d,p[0],p[1],p[2]])));}
+ if(!R||R.length<2){alert('No data to export for this chart yet.');return;}save(nm.toLowerCase().replace(/[^a-z0-9]+/g,'_')+'.csv',csvq(R));}
+function onTb(e){const t=e.target,d=t.closest&&t.closest('.gtb');if(!d||!t.dataset.k)return;const id=d.dataset.id,k=t.dataset.k,c=cf(id);
+ if(e.type=='click'){if(t.tagName!='BUTTON')return;if(k=='png')png(id);else if(k=='csv')csvOf(id);else if(k=='xlsx')xlsxOf(id);else if(k=='docx')docOf(id);else if(k=='vedit')vToggle(id,d);else if(k=='bgclr'){c.bg='';render();}else if(k=='reset'){delete CFG[id];d.outerHTML=tb(UN.find(u=>u[0]==id));render();}return;}
+ if(t.tagName=='BUTTON')return;if(k.startsWith('o_')){c.o=c.o||{};if(t.value)c.o[k.slice(2)]=t.value;else delete c.o[k.slice(2)];render();return;}if(k.startsWith('t_')){c.t=c.t||{};if(t.value.trim())c.t[k.slice(2)]=t.value;else delete c.t[k.slice(2)];render();return;}if(k=='vcell'){vSet(id,t);return;}if(k=='color'){c.color=t.value;}else if(k=='pal'){c.pal=t.value;c.color='';}else if(k=='ff')c.ff=t.value;else if(k=='fs')c.fs=Math.min(28,Math.max(8,+t.value||12));else if(k=='w')c.w=+t.value||0;else if(k=='bg')c.bg=t.value;else if(k=='full')c.full=t.checked;else if(k=='h')c.h=+t.value||0;render();}
+function syncTb(id){const d=document.querySelector(`.gtb[data-id="${id}"]`),c=cf(id);if(!d)return;const a=d.querySelector('[data-k="w"]'),b=d.querySelector('[data-k="h"]');if(a)a.value=c.w||'';if(b)b.value=c.h||'';}
+let rz=null;
+if(!window.__gzr){window.__gzr=1;document.addEventListener('pointerdown',e=>{const w=e.target.closest&&e.target.closest('#gal .gh,#gal #gHeat');if(!w)return;const r=w.getBoundingClientRect();rz=(e.clientX>r.right-22&&e.clientY>r.bottom-22)?w:null;});
+ window.addEventListener('pointerup',()=>{if(!rz)return;const w=rz;rz=null;setTimeout(()=>{const u=UN.find(q=>unitWrap(q[0])===w);if(!u)return;const c=cf(u[0]);c.w=Math.round(w.offsetWidth);c.h=Math.round(w.offsetHeight);syncTb(u[0]);if(u[2]!='c')render();},60);});}
+function tbInit(){UN.forEach(u=>{const w=unitWrap(u[0]);if(!w||(w.previousElementSibling&&w.previousElementSibling.classList.contains('gtb')))return;w.dataset.h0=w.style.height||'';w.insertAdjacentHTML('beforebegin',tb(u));});const g=$('gal');['change','click'].forEach(ev=>g.addEventListener(ev,onTb));g.addEventListener('paste',vPaste);}
+// ---- init ----
+window.__galHTML=()=>document.getElementById('galTpl').innerHTML;
+window.__galInit=function(){
+ nc=headers.filter(h=>types[h]==='numeric');dc=headers.find(h=>roles[h]==='date');la=headers.find(h=>roles[h]==='lat');lo=headers.find(h=>roles[h]==='lon');
+ const yl=/^(year|yr|season|month)$/i,meas=nc.filter(h=>h!=la&&h!=lo&&!yl.test(h)),opt=(a,sel)=>a.map(([v,t])=>`<option value="${v}"${v===sel?' selected':''}>${t}</option>`).join('');
+ if(!meas.length&&nc.length)meas.push(...nc.filter(h=>h!=la&&h!=lo));
+ if(!meas.length){$('gNote').textContent='No numeric columns detected, so the gallery has nothing to chart.';return;}
+ const cats=headers.filter(h=>(types[h]!=='numeric'||yl.test(h))&&h!=dc).map(h=>[h,h]);if(dc)cats.push(['__y','Year (from '+dc+')'],['__m','Month (from '+dc+')']);cats.push(['__b','Row blocks']);
+ const c0=dc?'__y':(cats[0][0]),s0=dc?'__m':(cats.find(c=>c[0]!=c0)||cats[0])[0],y0=headers.find(h=>roles[h]==='rainfall'&&meas.includes(h))||meas[0],x0=meas.find(h=>h!=y0)||y0,e0=nc.find(h=>/elev|alt|height|dem/i.test(h))||meas[meas.length-1];
+ $('gCat').innerHTML=opt(cats,c0);$('gStk').innerHTML=opt(cats,s0);$('gY').innerHTML=opt(meas.map(h=>[h,h]),y0);$('gX').innerHTML=opt(nc.map(h=>[h,h]),x0);$('gS').innerHTML=opt(meas.map(h=>[h,h]),meas[meas.length>2?2:0]);$('gE').innerHTML=opt(nc.map(h=>[h,h]),e0);
+ 
+ ['gCat','gStk','gY','gAgg','gX','gS','gE'].forEach(i=>$(i).onchange=render);$('gTsR').oninput=()=>tsMap($('gY').value);
+ $('gBox').onmousemove=e=>{const r=e.target.getBoundingClientRect(),x=e.clientX-r.left,b=BX.find(q=>x>=q.a&&x<q.b),t=$('gBoxTip');if(!b){t.style.display='none';return;}t.style.display='block';t.innerHTML=b.t;t.style.left=Math.min(Math.max(8,x),r.width-200)+'px';t.style.top='20px';};$('gBox').onmouseleave=()=>$('gBoxTip').style.display='none';
+ 
+ FOPT={cat:cats,stk:cats,y:meas.map(h=>[h,h]),sz:meas.map(h=>[h,h]),x:nc.map(h=>[h,h]),e:nc.map(h=>[h,h]),agg:['mean','sum','count','max','min'].map(v=>[v,v])};tbInit();render();};
+})();
+</script>
+<script>
+if(window.Chart){Chart.defaults.font.family="'IBM Plex Mono',monospace";Chart.defaults.font.size=11;Chart.defaults.elements.line.borderWidth=2;Chart.defaults.elements.bar.borderRadius=2;}
+/* Rainfall animation (decorative) + theme and rain toggles. Chart and table values are never affected. */
+(function(){
+  const root=document.documentElement,cv=document.getElementById('rainCanvas'),ctx=cv.getContext('2d');
+  const rainBtn=document.getElementById('rainToggle'),themeBtn=document.getElementById('themeToggle');
+  const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let saved=null;try{saved=localStorage.getItem('rain');}catch(e){}
+  let on=saved?saved==='on':!reduce,W=0,H=0,dpr=1,drops=[],splash=[],raf=0,last=0;
+  const wind=0.22;
+  const mk=init=>({x:Math.random()*(W+160)-80,y:init?Math.random()*H:-30-Math.random()*H*.25,l:10+Math.random()*18,v:650+Math.random()*600,a:.10+Math.random()*.28,w:.6+Math.random()*.8});
+  function size(){
+    dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;
+    cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+    drops=Array.from({length:Math.round(Math.min(110,W*H/17000))},()=>mk(true));
+  }
+  function frame(t){
+    const dt=Math.min(.05,(t-last)/1000||.016);last=t;
+    const light=root.dataset.theme==='light',rgb=light?'40,90,150':'170,215,255';
+    ctx.clearRect(0,0,W,H);ctx.lineCap='round';ctx.strokeStyle=`rgba(${rgb},.30)`;ctx.lineWidth=1;ctx.beginPath();
+    for(const d of drops){
+      d.x+=d.v*wind*dt;d.y+=d.v*dt;
+      if(d.y>H){ if(Math.random()<.18&&splash.length<24)splash.push({x:d.x,y:H-2,r:1,a:.32}); Object.assign(d,mk(false)); continue; }
+      ctx.moveTo(d.x,d.y);ctx.lineTo(d.x-d.l*wind,d.y-d.l);
+    }
+    ctx.stroke();
+    for(let i=splash.length-1;i>=0;i--){
+      const s=splash[i];s.r+=34*dt;s.a-=.75*dt;
+      if(s.a<=0){splash.splice(i,1);continue;}
+      ctx.strokeStyle=`rgba(${rgb},${s.a})`;ctx.lineWidth=1;
+      ctx.beginPath();ctx.ellipse(s.x,s.y,s.r,s.r*.32,0,0,Math.PI*2);ctx.stroke();
+    }
+    raf=requestAnimationFrame(frame);
+  }
+  function start(){if(!raf){last=performance.now();raf=requestAnimationFrame(frame);}}
+  function stop(){if(raf){cancelAnimationFrame(raf);raf=0;}ctx.clearRect(0,0,W,H);}
+  const label=()=>{rainBtn.textContent='Rain: '+(on?'On':'Off');themeBtn.textContent=root.dataset.theme==='light'?'Dark mode':'Light mode';};
+  rainBtn.onclick=()=>{on=!on;try{localStorage.setItem('rain',on?'on':'off');}catch(e){}on?start():stop();label();};
+  themeBtn.onclick=()=>{
+    root.dataset.theme=root.dataset.theme==='light'?'dark':'light';
+    try{localStorage.setItem('theme',root.dataset.theme);}catch(e){}
+    label();
+    if(typeof rows!=='undefined'&&rows.length&&typeof analyze==='function')analyze();   // redraw charts with the new colours
+  };
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else if(on)start();});
+  addEventListener('resize',()=>{size();});
+  size();label();if(on)start();
+})();
+</script>
+</body>
+</html>
