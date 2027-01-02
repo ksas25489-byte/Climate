@@ -4,8 +4,6 @@ The tool works out which columns are dates, coordinates and rainfall, checks the
 
 Analyse rainfall data from CSV or Excel files in your browser.
 
-**Live demo:** https://ksas25489-byte.github.io/Climate/
-
 ## Features
 - Data-quality checks
 - Descriptive statistics and rainfall indices
